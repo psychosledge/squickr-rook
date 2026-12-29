@@ -9,3 +9,5 @@ export * from "./scoring.js";
 export * from "./bot.js";
 export * from "./rng.js";
 export * from "./mask.js";
+export * from "./misplayReport.js";
+export { formatMisplayReport, parseMisplayReport } from "./misplayReportText.js";

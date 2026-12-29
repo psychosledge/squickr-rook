@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "typecheck":  "tsc --noEmit",
     "build":      "tsc -p tsconfig.build.json",
-    "simulate":   "tsx scripts/simulate.ts"
+    "simulate":   "tsx scripts/simulate.ts",
+    "rebuild-report": "tsx scripts/rebuild-report.ts"
   },
   "devDependencies": {
     "@vitest/ui": "^4.1.0",

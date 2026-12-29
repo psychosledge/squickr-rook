@@ -13,6 +13,7 @@ export type Team = "NS" | "EW";
 
 export const SEAT_TEAM: Record<Seat, Team> = { N: "NS", S: "NS", E: "EW", W: "EW" };
 export const SEAT_ORDER: Seat[] = ["N", "E", "S", "W"];
+export const OFFLINE_PLAYER_NAMES: Record<Seat, string> = { N: "You", E: "P2", S: "P3", W: "P4" };
 
 export function nextSeat(seat: Seat): Seat {
   const i = SEAT_ORDER.indexOf(seat);
