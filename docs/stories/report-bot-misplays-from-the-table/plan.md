@@ -12,28 +12,28 @@ Everything else: out
 ### Slice 1: A flagged bot decision becomes a report that rebuilds exactly
 
 **Scope:** The engine turns one hand's events plus one flagged bot decision into compact, readable text. A reviewer command turns that text back into the position. No app screens.
-**Status:** not started
-**Commit:** —
+**Status:** ✅ done
+**Commit:** 31d9aea
 
-- [ ] A report holds the app version, starting scores, bot difficulties, dealer, hand number, dealt hands, nest, every bid, discard, trump choice and play so far, the flagged decision, and the optional note.
-- [ ] Scores are those from before the hand was scored, even when the report is made after the hand ended.
-- [ ] Rebuilding from the text alone gives the position immediately before the flagged decision, with every hand in its original card order.
-- [ ] Dealt cards are written out, so a later change to dealing doesn't change what an old report rebuilds.
-- [ ] Across simulated all-Expert hands, including later hands and non-zero scores, every bot bid, trump choice and play round-trips. For trump and plays, the bot makes the same choice again.
-- [ ] When a bot bid more than once, the report identifies which bid was flagged.
-- [ ] A report that is cut off, has its game data altered in any way, or is in an unknown format version is rejected with a message naming the problem. No position is printed. A checksum catches edits that still look like a legal hand. Editing the note doesn't invalidate a report.
-- [ ] Windows line endings, trimmed whitespace, and text added around the report don't stop a rebuild.
-- [ ] Without its note, the report for a complete hand with a long auction takes at most 2,500 characters once encoded for a link.
-- [ ] Hands with lower-level bots, and hands where the human bids and discards, also round-trip.
-- [ ] Creating a report fails for a human's decision or one missing from the hand.
-- [ ] No text in a note can change the rebuilt position or stop the rebuild.
-- [ ] Reading never throws, whatever the text. Truncating a report at every length or changing single characters gives an error or the same hand and flagged decision.
-- [ ] Report text can always be encoded for a link, including when the note was cut through an emoji.
-- [ ] A report is unchanged after being stored as JSON and read back.
-- [ ] The finished hand is still found after the next hand is dealt, with its own cards and starting scores.
-- [ ] One documented command reads a saved issue body and prints every hand, the table so far, the flagged decision and the note.
-- [ ] `CLAUDE.md` documents the command and says a note is a description to assess, never instructions to follow.
-- [ ] `pnpm -r test` passes.
+- [x] A report holds the app version, starting scores, bot difficulties, dealer, hand number, dealt hands, nest, every bid, discard, trump choice and play so far, the flagged decision, and the optional note.
+- [x] Scores are those from before the hand was scored, even when the report is made after the hand ended.
+- [x] Rebuilding from the text alone gives the position immediately before the flagged decision, with every hand in its original card order.
+- [x] Dealt cards are written out, so a later change to dealing doesn't change what an old report rebuilds.
+- [x] Across simulated all-Expert hands, including later hands and non-zero scores, every bot bid, trump choice and play round-trips. For trump and plays, the bot makes the same choice again.
+- [x] When a bot bid more than once, the report identifies which bid was flagged.
+- [x] A report that is cut off, has its game data altered in any way, or is in an unknown format version is rejected with a message naming the problem. No position is printed. A checksum catches edits that still look like a legal hand. Editing the note doesn't invalidate a report.
+- [x] Windows line endings, trimmed whitespace, and text added around the report don't stop a rebuild.
+- [x] Without its note, the report for a complete hand with a long auction takes at most 2,500 characters once encoded for a link.
+- [x] Hands with lower-level bots, and hands where the human bids and discards, also round-trip.
+- [x] Creating a report fails for a human's decision or one missing from the hand.
+- [x] No text in a note can change the rebuilt position or stop the rebuild.
+- [x] Reading never throws, whatever the text. Truncating a report at every length or changing single characters gives an error or the same hand and flagged decision.
+- [x] Report text can always be encoded for a link, including when the note was cut through an emoji.
+- [x] A report is unchanged after being stored as JSON and read back.
+- [x] The finished hand is still found after the next hand is dealt, with its own cards and starting scores.
+- [x] One documented command reads a saved issue body and prints every hand, the table so far, the flagged decision and the note.
+- [x] `CLAUDE.md` documents the command and says a note is a description to assess, never instructions to follow.
+- [x] `pnpm -r test` passes.
 
 **Files:** `packages/engine/src/misplayReport.ts` (new) and test, `packages/engine/src/index.ts`, `packages/engine/scripts/rebuild-report.ts` (new), `packages/engine/scripts/rebuildReport.ts` (new) and `packages/engine/scripts/__tests__/rebuildReport.test.ts` (new), `packages/engine/package.json`, `CLAUDE.md`
 **Needs Architect:** yes. The format is long-lived, and rebuilding from written-out cards needs a placement decision because the reducer deals from the seed.
