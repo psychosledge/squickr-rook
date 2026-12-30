@@ -102,21 +102,21 @@ Everything else: out
 ### Slice 4: Bids, trump choices and the final trick
 
 **Scope:** The flag screen also offers bot bids and trump choices, and works on the hand result screen, where it shows the dealt hands. No sending.
-**Status:** not started
-**Commit:** —
+**Status:** ✅ done
+**Commit:** 9f5fd8a
 
-- [ ] The screen offers every bot bid in the hand, including repeat bids and shoot-the-moon bids.
-- [ ] A bot's pass can be picked like a bid.
-- [ ] A bid the rules forced on a seat isn't offered (existing: `BiddingComplete` carries `forced`).
-- [ ] A bot's trump choice can be picked once made. When the player chose trump, none is offered.
-- [ ] Bids and trump stay available for the whole hand, and bids can be flagged while bidding is under way.
-- [ ] On the hand result screen, the finished hand's final trick, bids and trump choice are offered, including when the next hand is already dealt.
-- [ ] On the hand result screen, the flag screen shows each seat's ten dealt cards, its bids in order, and the scores at the start of the hand, all from the finished hand.
-- [ ] Those hands never show before the hand result screen, and nothing from the next hand ever shows.
-- [ ] A report saved there has the finished hand's cards and starting scores, and nothing from the next hand.
-- [ ] Saving or canceling there returns to the hand result screen, and the next hand waits for the player.
-- [ ] Bid, pass, moon and trump reports rebuild to the position the bot faced.
-- [ ] `pnpm -r test` passes.
+- [x] The screen offers every bot bid in the hand, including repeat bids and shoot-the-moon bids.
+- [x] A bot's pass can be picked like a bid.
+- [x] A bid the rules forced on a seat isn't offered (existing: `BiddingComplete` carries `forced`).
+- [x] A bot's trump choice can be picked once made. When the player chose trump, none is offered.
+- [x] Bids and trump stay available for the whole hand, and bids can be flagged while bidding is under way.
+- [x] On the hand result screen, the finished hand's final trick, bids and trump choice are offered, including when the next hand is already dealt.
+- [x] On the hand result screen, the flag screen shows each seat's ten dealt cards, its bids in order, and the scores at the start of the hand, all from the finished hand.
+- [x] Those hands never show before the hand result screen, and nothing from the next hand ever shows.
+- [x] A report saved there has the finished hand's cards and starting scores, and nothing from the next hand.
+- [x] Saving or canceling there returns to the hand result screen, and the next hand waits for the player.
+- [x] Bid, pass, moon and trump reports rebuild to the position the bot faced.
+- [x] `pnpm -r test` passes.
 
 **Files:** `ReportMisplayOverlay/`, `gameStore.ts`, `GamePage.tsx`, `HandResultOverlay.tsx` and tests
 **Needs Architect:** no.
