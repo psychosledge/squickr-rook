@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import PlayerSeat from "./PlayerSeat";
+import { flattenElements } from "@/utils/reactTree.fixtures";
 
 // Mock the useLegalCards hook — now accepts (gameState, seat) signature
 vi.mock("@/hooks/useLegalCards", () => ({
@@ -23,23 +24,6 @@ vi.mock("./PlayerSeat.module.css", () => ({
     handWrap: "handWrap",
   },
 }));
-
-// Helper: flatten a React element tree into an array of all elements (depth-first)
-function flattenElements(node: React.ReactNode): React.ReactElement[] {
-  if (node == null || typeof node !== "object") return [];
-  if (!React.isValidElement(node)) return [];
-
-  const el = node as React.ReactElement;
-  const p = el.props as Record<string, unknown>;
-  const childrenProp = p.children as React.ReactNode | undefined;
-  const childNodes: React.ReactNode[] = Array.isArray(childrenProp)
-    ? childrenProp
-    : childrenProp != null
-    ? [childrenProp]
-    : [];
-
-  return [el, ...childNodes.flatMap(flattenElements)];
-}
 
 const baseProps = {
   seat: "S" as const,

@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import CurrentTrick from "./CurrentTrick";
 import type { PlayedCard, Color } from "@rook/engine";
+import { collectTree, flattenText } from "@/utils/reactTree.fixtures";
 
 // Mock CSS modules
 vi.mock("./CurrentTrick.module.css", () => ({
@@ -38,58 +39,6 @@ vi.mock("@/utils/seatLabel", () => ({
   getSeatLabel: (seat: string) => `Label-${seat}`,
 }));
 
-// ---------------------------------------------------------------------------
-// Tree helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Recursively collect every React element AND every string from the node tree.
- * Handles:
- *  - null / undefined / booleans (skipped)
- *  - plain strings (added to strings list)
- *  - React elements (added to elements list, then their children are visited)
- *  - plain arrays (each item visited)
- */
-function collectTree(node: React.ReactNode): {
-  elements: React.ReactElement[];
-  strings: string[];
-} {
-  const elements: React.ReactElement[] = [];
-  const strings: string[] = [];
-
-  function visit(n: React.ReactNode) {
-    if (n == null || typeof n === "boolean") return;
-
-    if (typeof n === "string") {
-      strings.push(n);
-      return;
-    }
-
-    if (typeof n === "number") {
-      strings.push(String(n));
-      return;
-    }
-
-    // Plain array (e.g. from .map())
-    if (Array.isArray(n)) {
-      n.forEach(visit);
-      return;
-    }
-
-    if (!React.isValidElement(n)) return;
-
-    const el = n as React.ReactElement;
-    elements.push(el);
-
-    const p = el.props as Record<string, unknown>;
-    const childrenProp = p.children as React.ReactNode | undefined;
-    visit(childrenProp);
-  }
-
-  visit(node);
-  return { elements, strings };
-}
-
 /** Find a slot by its data-seat prop */
 function findSlotBySeat(
   elements: React.ReactElement[],
@@ -119,12 +68,6 @@ function slotHasCard(slot: React.ReactElement): boolean {
     // PlayingCard elements will have a `cardId` prop
     return "cardId" in p;
   });
-}
-
-/** Collect all text inside a node (including fragmented JSX children) */
-function collectText(node: React.ReactNode): string {
-  const { strings } = collectTree(node);
-  return strings.join("");
 }
 
 const ALL_SEATS = ["S", "E", "W", "N"] as const;
@@ -296,13 +239,11 @@ describe("CurrentTrick — spatial 3×3 grid layout", () => {
       const element = CurrentTrick({ trick, trump: null });
       const { elements } = collectTree(element);
 
-      // There should be at least one element with the seatLabel class for seat S
       const labels = elements.filter((el) => {
         const p = el.props as Record<string, unknown>;
         if (typeof p.className !== "string") return false;
         if (!p.className.includes("seatLabel")) return false;
-        // The text content should mention "S"
-        const text = collectText(el);
+        const text = flattenText(el);
         return text.includes("S");
       });
       expect(labels.length).toBeGreaterThan(0);
@@ -403,10 +344,6 @@ describe("CurrentTrick — spatial 3×3 grid layout", () => {
 // Seat label resolution tests (online multiplayer "You" label bug fix)
 // ---------------------------------------------------------------------------
 
-/**
- * Helper: given a rendered CurrentTrick element, collect the text content of
- * the seatLabel span for the given seat (if the seat has played a card).
- */
 function getSeatLabelText(
   element: React.ReactNode,
   seat: string
@@ -415,14 +352,13 @@ function getSeatLabelText(
   const slot = findSlotBySeat(elements, seat);
   if (!slot) return undefined;
 
-  // Collect all seatLabel spans inside this slot
   const { elements: slotEls } = collectTree(slot);
   const labelSpan = slotEls.find((el) => {
     const p = el.props as Record<string, unknown>;
     return typeof p.className === "string" && p.className.includes("seatLabel");
   });
   if (!labelSpan) return undefined;
-  return collectText(labelSpan);
+  return flattenText(labelSpan);
 }
 
 describe("CurrentTrick — seat label resolution (You label / online multiplayer)", () => {

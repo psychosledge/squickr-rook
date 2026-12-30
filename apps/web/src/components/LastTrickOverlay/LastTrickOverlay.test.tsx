@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import LastTrickOverlay from "./LastTrickOverlay";
 import type { CompletedTrick, Seat } from "@rook/engine";
+import { collectTree, flattenText, findByType, findByClass } from "@/utils/reactTree.fixtures";
 
 // Mock CSS modules
 vi.mock("./LastTrickOverlay.module.css", () => ({
@@ -27,55 +28,6 @@ vi.mock("@/components/CurrentTrick/CurrentTrick", () => ({
   default: (props: { trick: unknown; trump: unknown; humanSeat?: Seat }) =>
     React.createElement("div", { "data-testid": "current-trick" }, String(props.humanSeat ?? "")),
 }));
-
-// ---------------------------------------------------------------------------
-// Tree helpers (same pattern as NestOverlay / HandResultOverlay tests)
-// ---------------------------------------------------------------------------
-
-function collectTree(node: React.ReactNode): {
-  elements: React.ReactElement[];
-  strings: string[];
-} {
-  const elements: React.ReactElement[] = [];
-  const strings: string[] = [];
-
-  function visit(n: React.ReactNode) {
-    if (n == null || typeof n === "boolean") return;
-    if (typeof n === "string") { strings.push(n); return; }
-    if (typeof n === "number") { strings.push(String(n)); return; }
-    if (Array.isArray(n)) { n.forEach(visit); return; }
-    if (!React.isValidElement(n)) return;
-    const el = n as React.ReactElement;
-    elements.push(el);
-    const p = el.props as Record<string, unknown>;
-    visit(p.children as React.ReactNode);
-  }
-
-  visit(node);
-  return { elements, strings };
-}
-
-function flattenText(node: React.ReactNode): string {
-  return collectTree(node).strings.join("");
-}
-
-function findByClass(
-  elements: React.ReactElement[],
-  classMatch: string,
-): React.ReactElement[] {
-  return elements.filter((el) => {
-    const p = el.props as Record<string, unknown>;
-    if (typeof p.className !== "string") return false;
-    return p.className.includes(classMatch);
-  });
-}
-
-function findByType(
-  elements: React.ReactElement[],
-  type: string,
-): React.ReactElement[] {
-  return elements.filter((el) => el.type === type);
-}
 
 // ---------------------------------------------------------------------------
 // Fixtures

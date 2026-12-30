@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import type { GameState, CardId, Seat } from "@rook/engine";
 import { DEFAULT_RULES, BOT_PRESETS } from "@rook/engine";
+import { flattenElements, findByType } from "@/utils/reactTree.fixtures";
 
 // Mock CSS modules
 vi.mock("./GameTable.module.css", () => ({
@@ -23,32 +24,6 @@ vi.mock("@/utils/sortHand", () => ({
 
 import PlayerSeat from "@/components/PlayerSeat/PlayerSeat";
 import GameTable from "./GameTable";
-
-// ---------------------------------------------------------------------------
-// Tree helpers
-// ---------------------------------------------------------------------------
-
-function flattenElements(node: React.ReactNode): React.ReactElement[] {
-  if (node == null || typeof node !== "object") return [];
-  if (!React.isValidElement(node)) return [];
-  const el = node as React.ReactElement;
-  const p = el.props as Record<string, unknown>;
-  const childrenProp = p.children as React.ReactNode | undefined;
-  const childNodes: React.ReactNode[] = Array.isArray(childrenProp)
-    ? childrenProp
-    : childrenProp != null
-    ? [childrenProp]
-    : [];
-  return [el, ...childNodes.flatMap(flattenElements)];
-}
-
-function findByType(
-  elements: React.ReactElement[],
-  // eslint-disable-next-line @typescript-eslint/ban-types
-  componentType: Function,
-): React.ReactElement[] {
-  return elements.filter((el) => el.type === componentType);
-}
 
 // ---------------------------------------------------------------------------
 // Fixtures

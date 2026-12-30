@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import NestOverlay from "./NestOverlay";
 import type { CardId } from "@rook/engine";
+import { collectTree, flattenText, findByType, findByClass } from "@/utils/reactTree.fixtures";
 
 // Mock CSS modules
 vi.mock("./NestOverlay.module.css", () => ({
@@ -26,56 +27,6 @@ vi.mock("@/components/PlayingCard/PlayingCard", () => ({
       "data-is-selected": String(props.isSelected ?? false),
     }),
 }));
-
-// ---------------------------------------------------------------------------
-// Tree helpers (same pattern as HandHistoryTable tests)
-// ---------------------------------------------------------------------------
-
-function collectTree(node: React.ReactNode): {
-  elements: React.ReactElement[];
-  strings: string[];
-} {
-  const elements: React.ReactElement[] = [];
-  const strings: string[] = [];
-
-  function visit(n: React.ReactNode) {
-    if (n == null || typeof n === "boolean") return;
-    if (typeof n === "string") { strings.push(n); return; }
-    if (typeof n === "number") { strings.push(String(n)); return; }
-    if (Array.isArray(n)) { n.forEach(visit); return; }
-    if (!React.isValidElement(n)) return;
-    const el = n as React.ReactElement;
-    elements.push(el);
-    const p = el.props as Record<string, unknown>;
-    visit(p.children as React.ReactNode);
-  }
-
-  visit(node);
-  return { elements, strings };
-}
-
-function flattenText(node: React.ReactNode): string {
-  return collectTree(node).strings.join("");
-}
-
-function findByType(
-  elements: React.ReactElement[],
-  type: string
-): React.ReactElement[] {
-  return elements.filter((el) => el.type === type);
-}
-
-function findByClass(
-  elements: React.ReactElement[],
-  classMatch: string,
-  exact = false
-): React.ReactElement[] {
-  return elements.filter((el) => {
-    const p = el.props as Record<string, unknown>;
-    if (typeof p.className !== "string") return false;
-    return exact ? p.className === classMatch : p.className.includes(classMatch);
-  });
-}
 
 // ---------------------------------------------------------------------------
 // Fixtures

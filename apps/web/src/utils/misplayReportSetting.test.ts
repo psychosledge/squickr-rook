@@ -1,33 +1,8 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { readMisplayReportsEnabled, writeMisplayReportsEnabled } from "./misplayReportSetting";
+import { BROKEN_STORAGE, installStorage, installWorkingStorage, restoreStorage, throws } from "./storage.fixtures";
 
 const KEY = "rookReportMisplays";
-const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-
-function installStorage(descriptor: PropertyDescriptor) {
-  Object.defineProperty(globalThis, "localStorage", { configurable: true, ...descriptor });
-}
-
-function installWorkingStorage(initial: Record<string, string> = {}) {
-  const values = new Map(Object.entries(initial));
-  installStorage({
-    value: {
-      getItem: (key: string) => values.get(key) ?? null,
-      setItem: (key: string, value: string) => void values.set(key, value),
-    },
-  });
-  return values;
-}
-
-const throws = () => {
-  throw new Error("storage refused");
-};
-
-const BROKEN_STORAGE: { name: string; descriptor: PropertyDescriptor }[] = [
-  { name: "is missing", descriptor: { value: undefined } },
-  { name: "throws on access", descriptor: { get: throws } },
-  { name: "throws on use", descriptor: { value: { getItem: throws, setItem: throws } } },
-];
 
 async function loadStore() {
   vi.resetModules();
@@ -35,13 +10,7 @@ async function loadStore() {
   return useGameStore;
 }
 
-afterEach(() => {
-  if (originalStorage) {
-    Object.defineProperty(globalThis, "localStorage", originalStorage);
-  } else {
-    Reflect.deleteProperty(globalThis, "localStorage");
-  }
-});
+afterEach(restoreStorage);
 
 describe("readMisplayReportsEnabled", () => {
   it("is on for the stored value on", () => {

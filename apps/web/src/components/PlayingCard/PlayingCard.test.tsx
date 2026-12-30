@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import PlayingCard from "./PlayingCard";
+import { collectTree } from "@/utils/reactTree.fixtures";
 
 // Mock CSS modules
 vi.mock("./PlayingCard.module.css", () => ({
@@ -181,22 +182,7 @@ describe("PlayingCard — isFromNest prop", () => {
 
   it("does NOT render any 'NEST' text in the DOM", () => {
     const el = renderCard({ cardId: "R5", isFromNest: true });
-    // Recursively collect all string children — none should be "NEST"
-    function collectStrings(node: React.ReactNode): string[] {
-      const strings: string[] = [];
-      function visit(n: React.ReactNode) {
-        if (n == null || typeof n === "boolean") return;
-        if (typeof n === "string") { strings.push(n); return; }
-        if (typeof n === "number") { strings.push(String(n)); return; }
-        if (Array.isArray(n)) { n.forEach(visit); return; }
-        if (!React.isValidElement(n)) return;
-        const p = (n as React.ReactElement).props as Record<string, unknown>;
-        visit(p.children as React.ReactNode);
-      }
-      visit(node);
-      return strings;
-    }
-    expect(collectStrings(el)).not.toContain("NEST");
+    expect(collectTree(el).strings).not.toContain("NEST");
   });
 
   it("applies both fromNest and selected classes when isFromNest=true and isSelected=true", () => {

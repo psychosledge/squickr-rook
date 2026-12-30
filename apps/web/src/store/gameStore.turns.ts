@@ -151,7 +151,7 @@ export const createTurnActions: StateCreator<AppStore, [], [], TurnActions> = (s
   closeFlagScreen: () => {
     const { flagScreenOpen, pendingStep } = get();
     if (!flagScreenOpen) return;
-    set({ flagScreenOpen: false });
+    set({ flagScreenOpen: false, misplaySaveStatus: "idle" });
     if (pendingStep !== null) get()._startPendingStep(pendingStep);
   },
 });

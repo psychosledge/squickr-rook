@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
-import React from "react";
 import type { GameState } from "@rook/engine";
 import { DEFAULT_RULES, BOT_PRESETS } from "@rook/engine";
 import ScoreBar from "./ScoreBar";
+import { flattenElements, flattenText, findByClass } from "@/utils/reactTree.fixtures";
 
 // Mock CSS modules
 vi.mock("./ScoreBar.module.css", () => ({
@@ -25,51 +25,6 @@ vi.mock("./ScoreBar.module.css", () => ({
 vi.mock("@/utils/seatLabel", () => ({
   getSeatLabel: (seat: string) => `Label-${seat}`,
 }));
-
-// ---------------------------------------------------------------------------
-// Tree helpers
-// ---------------------------------------------------------------------------
-
-function flattenElements(node: React.ReactNode): React.ReactElement[] {
-  if (node == null || typeof node !== "object") return [];
-  if (!React.isValidElement(node)) return [];
-  const el = node as React.ReactElement;
-  const p = el.props as Record<string, unknown>;
-  const childrenProp = p.children as React.ReactNode | undefined;
-  const childNodes: React.ReactNode[] = Array.isArray(childrenProp)
-    ? childrenProp
-    : childrenProp != null
-    ? [childrenProp]
-    : [];
-  return [el, ...childNodes.flatMap(flattenElements)];
-}
-
-function flattenText(node: React.ReactNode): string {
-  if (node == null) return "";
-  if (typeof node === "string") return node;
-  if (typeof node === "number") return String(node);
-  if (typeof node === "boolean") return "";
-  if (!React.isValidElement(node)) return "";
-  const el = node as React.ReactElement;
-  const p = el.props as Record<string, unknown>;
-  const childrenProp = p.children as React.ReactNode | undefined;
-  const childNodes: React.ReactNode[] = Array.isArray(childrenProp)
-    ? childrenProp
-    : childrenProp != null
-    ? [childrenProp]
-    : [];
-  return childNodes.map(flattenText).join("");
-}
-
-function findByClass(
-  elements: React.ReactElement[],
-  classMatch: string
-): React.ReactElement[] {
-  return elements.filter((el) => {
-    const p = el.props as Record<string, unknown>;
-    return typeof p.className === "string" && p.className.includes(classMatch);
-  });
-}
 
 // ---------------------------------------------------------------------------
 // Test fixture

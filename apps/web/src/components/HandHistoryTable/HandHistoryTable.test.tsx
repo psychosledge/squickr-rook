@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
-import React from "react";
 import HandHistoryTable from "./HandHistoryTable";
 import type { HandHistoryRow } from "@/utils/handHistory";
+import { collectTree, flattenText, findByType, findByClass } from "@/utils/reactTree.fixtures";
 
 // Mock CSS modules
 vi.mock("./HandHistoryTable.module.css", () => ({
@@ -17,71 +17,6 @@ vi.mock("./HandHistoryTable.module.css", () => ({
     scoreDelta: "scoreDelta",
   },
 }));
-
-// ---------------------------------------------------------------------------
-// Tree helpers (same pattern as ScoreBar / CurrentTrick tests)
-// ---------------------------------------------------------------------------
-
-function collectTree(node: React.ReactNode): {
-  elements: React.ReactElement[];
-  strings: string[];
-} {
-  const elements: React.ReactElement[] = [];
-  const strings: string[] = [];
-
-  function visit(n: React.ReactNode) {
-    if (n == null || typeof n === "boolean") return;
-
-    if (typeof n === "string") {
-      strings.push(n);
-      return;
-    }
-
-    if (typeof n === "number") {
-      strings.push(String(n));
-      return;
-    }
-
-    if (Array.isArray(n)) {
-      n.forEach(visit);
-      return;
-    }
-
-    if (!React.isValidElement(n)) return;
-
-    const el = n as React.ReactElement;
-    elements.push(el);
-
-    const p = el.props as Record<string, unknown>;
-    const childrenProp = p.children as React.ReactNode | undefined;
-    visit(childrenProp);
-  }
-
-  visit(node);
-  return { elements, strings };
-}
-
-function flattenText(node: React.ReactNode): string {
-  const { strings } = collectTree(node);
-  return strings.join("");
-}
-
-function findByType(
-  elements: React.ReactElement[],
-  type: string
-): React.ReactElement[] {
-  return elements.filter((el) => el.type === type);
-}
-
-function findByClass(
-  elements: React.ReactElement[],
-  classMatch: string
-): React.ReactElement[] {
-  return elements.filter((el) => {
-    const p = el.props as Record<string, unknown>;
-    return typeof p.className === "string" && p.className.includes(classMatch);
-  });
-}
 
 // ---------------------------------------------------------------------------
 // Fixture helpers

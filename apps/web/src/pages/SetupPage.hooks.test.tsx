@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import React from "react";
 import { useGameStore } from "@/store/gameStore";
 import SetupPage, { SetupView } from "./SetupPage";
 import type { SetupViewProps } from "./SetupPage";
+import { flattenElements } from "@/utils/reactTree.fixtures";
 
 vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react")>();
@@ -21,16 +21,11 @@ vi.mock("@/store/gameStore", async (importOriginal) => {
 
 type CheckboxProps = { checked: boolean; onChange: (e: unknown) => void };
 
-function elementsOf(node: React.ReactNode): React.ReactElement[] {
-  if (!React.isValidElement<{ children?: React.ReactNode }>(node)) return [];
-  return [node, ...React.Children.toArray(node.props.children).flatMap(elementsOf)];
-}
-
 function renderCheckbox(): CheckboxProps {
   const page = SetupPage();
   expect(page.type).toBe(SetupView);
   const view = SetupView(page.props as SetupViewProps);
-  const checkbox = elementsOf(view).find((el) => (el.props as { type?: string }).type === "checkbox");
+  const checkbox = flattenElements(view).find((el) => (el.props as { type?: string }).type === "checkbox");
   expect(checkbox).toBeDefined();
   return checkbox!.props as CheckboxProps;
 }

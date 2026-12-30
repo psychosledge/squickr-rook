@@ -5,6 +5,7 @@ import { DEFAULT_RULES, BOT_PRESETS } from "@rook/engine";
 import { OnlineGamePageView, buildPlayAgainHandler, buildLeaveGameHandler, shouldShowReconnecting } from "./OnlineGamePage";
 import type { OnlineGamePageViewProps } from "./OnlineGamePage";
 import { useGameStore } from "@/store/gameStore";
+import { flattenElements, findByType } from "@/utils/reactTree.fixtures";
 
 // Mock CSS modules
 vi.mock("./OnlineGamePage.module.css", () => ({
@@ -80,33 +81,6 @@ import GameTable from "@/components/GameTable/GameTable";
 import HandHistoryModal from "@/components/HandHistoryModal/HandHistoryModal";
 import LastTrickOverlay from "@/components/LastTrickOverlay/LastTrickOverlay";
 import { DisconnectAlert } from "@/components/DisconnectAlert/DisconnectAlert";
-
-// ---------------------------------------------------------------------------
-// Tree helpers
-// ---------------------------------------------------------------------------
-
-function flattenElements(node: React.ReactNode): React.ReactElement[] {
-  if (node == null || typeof node !== "object") return [];
-  if (!React.isValidElement(node)) return [];
-  const el = node as React.ReactElement;
-  const p = el.props as Record<string, unknown>;
-  const childrenProp = p.children as React.ReactNode | undefined;
-  const childNodes: React.ReactNode[] = Array.isArray(childrenProp)
-    ? childrenProp
-    : childrenProp != null
-    ? [childrenProp]
-    : [];
-  return [el, ...childNodes.flatMap(flattenElements)];
-}
-
-/** Find elements whose React element type equals the given component function */
-function findByType(
-  elements: React.ReactElement[],
-  // eslint-disable-next-line @typescript-eslint/ban-types
-  componentType: Function,
-): React.ReactElement[] {
-  return elements.filter((el) => el.type === componentType);
-}
 
 // ---------------------------------------------------------------------------
 // Fixtures

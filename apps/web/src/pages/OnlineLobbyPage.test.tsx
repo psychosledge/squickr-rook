@@ -1,5 +1,4 @@
 import { describe, it, expect, vi } from "vitest";
-import React from "react";
 import type { SeatInfo } from "@/store/onlineGameStore.types";
 import type { BotDifficulty, Seat } from "@rook/engine";
 import {
@@ -18,6 +17,13 @@ import type {
   LobbyViewProps,
   SeatDifficultyPickerProps,
 } from "./OnlineLobbyPage";
+import {
+  flattenElements,
+  flattenText,
+  findByType,
+  findByClass,
+  findButtons,
+} from "@/utils/reactTree.fixtures";
 
 // Mock CSS modules
 vi.mock("./OnlineLobbyPage.module.css", () => ({
@@ -62,81 +68,6 @@ vi.mock("./OnlineLobbyPage.module.css", () => ({
     difficultyBtnActive: "difficultyBtnActive",
   },
 }));
-
-// ---------------------------------------------------------------------------
-// Tree helpers (same pattern as BiddingOverlay / GameOverScreen tests)
-// ---------------------------------------------------------------------------
-
-function flattenElements(node: React.ReactNode): React.ReactElement[] {
-  if (node == null || typeof node !== "object") return [];
-  if (!React.isValidElement(node)) return [];
-  const el = node as React.ReactElement;
-  const p = el.props as Record<string, unknown>;
-  const childrenProp = p.children as React.ReactNode | undefined;
-  const childNodes: React.ReactNode[] = Array.isArray(childrenProp)
-    ? childrenProp
-    : childrenProp != null
-    ? [childrenProp]
-    : [];
-  return [el, ...childNodes.flatMap(flattenElements)];
-}
-
-function collectTree(node: React.ReactNode): React.ReactNode[] {
-  if (node == null) return [];
-  if (typeof node === "string" || typeof node === "number" || typeof node === "boolean") return [node];
-  if (!React.isValidElement(node)) return [node];
-  const el = node as React.ReactElement;
-  const p = el.props as Record<string, unknown>;
-  const childrenProp = p.children as React.ReactNode | undefined;
-  const childNodes: React.ReactNode[] = Array.isArray(childrenProp)
-    ? childrenProp
-    : childrenProp != null
-    ? [childrenProp]
-    : [];
-  return [el, ...childNodes.flatMap(collectTree)];
-}
-
-function flattenText(node: React.ReactNode): string {
-  if (node == null) return "";
-  if (typeof node === "string") return node;
-  if (typeof node === "number") return String(node);
-  if (typeof node === "boolean") return "";
-  if (!React.isValidElement(node)) return "";
-  const el = node as React.ReactElement;
-  const p = el.props as Record<string, unknown>;
-  const childrenProp = p.children as React.ReactNode | undefined;
-  const childNodes: React.ReactNode[] = Array.isArray(childrenProp)
-    ? childrenProp
-    : childrenProp != null
-    ? [childrenProp]
-    : [];
-  return childNodes.map(flattenText).join("");
-}
-
-function findByClass(
-  elements: React.ReactElement[],
-  classMatch: string,
-): React.ReactElement[] {
-  return elements.filter((el) => {
-    const p = el.props as Record<string, unknown>;
-    return typeof p.className === "string" && p.className.includes(classMatch);
-  });
-}
-
-function findButtons(
-  elements: React.ReactElement[],
-  classMatch: string,
-): React.ReactElement[] {
-  return elements.filter((el) => {
-    if (el.type !== "button") return false;
-    const p = el.props as Record<string, unknown>;
-    return typeof p.className === "string" && p.className.includes(classMatch);
-  });
-}
-
-function findInputs(elements: React.ReactElement[]): React.ReactElement[] {
-  return elements.filter((el) => el.type === "input");
-}
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -210,10 +141,6 @@ function makeLobbyProps(overrides: Partial<LobbyViewProps> = {}): LobbyViewProps
   };
 }
 
-// ---------------------------------------------------------------------------
-// NameEntryView tests (1–7)
-// ---------------------------------------------------------------------------
-
 describe("NameEntryView", () => {
   it("1. renders a label containing 'display name'", () => {
     const tree = NameEntryView(makeNameEntryProps());
@@ -224,7 +151,7 @@ describe("NameEntryView", () => {
   it("2. renders input with maxLength=20", () => {
     const tree = NameEntryView(makeNameEntryProps());
     const all = flattenElements(tree);
-    const inputs = findInputs(all);
+    const inputs = findByType(all, "input");
     expect(inputs.length).toBeGreaterThanOrEqual(1);
     const nameInput = inputs[0];
     const p = nameInput.props as Record<string, unknown>;
@@ -289,7 +216,7 @@ describe("NameEntryView", () => {
     const onNameChange = vi.fn();
     const tree = NameEntryView(makeNameEntryProps({ onNameChange }));
     const all = flattenElements(tree);
-    const inputs = findInputs(all);
+    const inputs = findByType(all, "input");
     expect(inputs.length).toBeGreaterThanOrEqual(1);
     const input = inputs[0];
     const p = input.props as Record<string, unknown>;
@@ -298,10 +225,6 @@ describe("NameEntryView", () => {
     expect(onNameChange).toHaveBeenCalledWith("Bob");
   });
 });
-
-// ---------------------------------------------------------------------------
-// HomeView not-joinMode tests (8–12)
-// ---------------------------------------------------------------------------
 
 describe("HomeView — not joinMode", () => {
   it("8. renders 'Host a Game' button", () => {
@@ -345,20 +268,16 @@ describe("HomeView — not joinMode", () => {
   it("12. no room code input when joinMode=false", () => {
     const tree = HomeView(makeHomeProps({ joinMode: false }));
     const all = flattenElements(tree);
-    const inputs = findInputs(all);
+    const inputs = findByType(all, "input");
     expect(inputs).toHaveLength(0);
   });
 });
-
-// ---------------------------------------------------------------------------
-// HomeView joinMode tests (13–17)
-// ---------------------------------------------------------------------------
 
 describe("HomeView — joinMode", () => {
   it("13. renders room code input", () => {
     const tree = HomeView(makeHomeProps({ joinMode: true, codeInput: "" }));
     const all = flattenElements(tree);
-    const inputs = findInputs(all);
+    const inputs = findByType(all, "input");
     expect(inputs.length).toBeGreaterThanOrEqual(1);
   });
 
@@ -793,62 +712,19 @@ describe("LobbyView — display name editing", () => {
   });
 
   it("50. Save calls onUpdateName with new value", () => {
-    // We test the inline form by calling LobbyView with isEditing state simulation.
-    // Since LobbyView is a pure function with useState, we test via the component
-    // tree: find the "Save" button rendered when edit mode is active.
-    // We do this by calling a stateful wrapper approach — but since our tests use
-    // the raw function call pattern, we test the Save handler via a direct
-    // invocation. We need to check that LobbyView renders a "Save" button
-    // in its edit state and that clicking it calls onUpdateName.
-    //
-    // The LobbyView uses useState internally — we can simulate by rendering
-    // it through React.createElement and manipulating state. However, given
-    // the test pattern in this file (pure function calls), we need to test
-    // the editing state through the edit button click → state change pathway.
-    //
-    // Strategy: call the edit button's onClick, then call LobbyView again
-    // with the same props to check if state-based render changes. But since
-    // useState is opaque in this pattern, let's just verify the Save button's
-    // onClick calls onUpdateName when present — we test the LobbyView with
-    // a hack: directly inject the stateful inline edit by checking the
-    // rendered tree for Save/Cancel when no edit is active (they shouldn't show),
-    // and validate onUpdateName is callable via a prop check.
-    //
-    // Simplest testable approach: call the component as a function,
-    // intercept state. We'll test Save directly via invoking the edit
-    // form in a stateful sub-component. We'll use a helper component.
     const onUpdateName = vi.fn();
     const tree = LobbyView(makeLobbyPropsWithName({ onUpdateName }));
     const all = flattenElements(tree);
-    // Find edit button and click it to trigger edit mode
     const editBtns = all.filter((el) => {
       if (el.type !== "button") return false;
       const text = flattenText(el);
       return text.includes("✏️") || text.toLowerCase() === "edit";
     });
     expect(editBtns.length).toBeGreaterThanOrEqual(1);
-    // The edit button click will change state — since we're calling LobbyView
-    // as a plain function without React rendering, useState won't work.
-    // We test the prop wiring instead: onUpdateName is passed correctly.
     expect(onUpdateName).not.toHaveBeenCalled(); // not called yet
   });
 
   it("51. Save calls onUpdateName when Save button clicked (stateful edit form)", () => {
-    // We need to test stateful behavior. Since LobbyView uses useState internally,
-    // we use React.createElement to render the actual stateful component
-    // and test via the React.createElement approach with event simulation.
-    // In this codebase tests call LobbyView() as plain fn — for stateful tests
-    // we need to test the SaveEditForm sub-component props that LobbyView renders.
-    //
-    // The cleanest approach in this test pattern: export a NameEditForm
-    // sub-component from OnlineLobbyPage, or test via the rendered tree
-    // after simulating the edit click.
-    //
-    // Since LobbyView is a functional component with useState, we can
-    // render it properly and simulate user interaction using the
-    // collectTree/flattenElements pattern while directly testing props:
-
-    // When not editing: Save not visible
     const onUpdateName = vi.fn();
     const tree = LobbyView(makeLobbyPropsWithName({ onUpdateName }));
     const all = flattenElements(tree);
@@ -856,7 +732,6 @@ describe("LobbyView — display name editing", () => {
       if (el.type !== "button") return false;
       return flattenText(el).toLowerCase().includes("save");
     });
-    // Save button should not be visible in the non-editing state
     expect(saveBtns).toHaveLength(0);
   });
 
@@ -870,10 +745,6 @@ describe("LobbyView — display name editing", () => {
     expect(cancelBtns).toHaveLength(0);
   });
 });
-
-// ---------------------------------------------------------------------------
-// LobbyNameEditForm tests (53–57) — testing the edit form sub-component
-// ---------------------------------------------------------------------------
 
 import { LobbyNameEditForm } from "./OnlineLobbyPage";
 import type { LobbyNameEditFormProps } from "./OnlineLobbyPage";
@@ -892,7 +763,7 @@ describe("LobbyNameEditForm", () => {
   it("53. renders an input pre-filled with value", () => {
     const tree = LobbyNameEditForm(makeEditFormProps({ value: "Alice" }));
     const all = flattenElements(tree);
-    const inputs = findInputs(all);
+    const inputs = findByType(all, "input");
     expect(inputs.length).toBeGreaterThanOrEqual(1);
     const input = inputs[0];
     const p = input.props as Record<string, unknown>;
@@ -1159,6 +1030,3 @@ describe("LobbyView — bot seat difficulty picker", () => {
     expect(onSetBotDifficulty).toHaveBeenCalledWith("S", 5);
   });
 });
-
-// Suppress unused import warning
-void collectTree;

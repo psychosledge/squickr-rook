@@ -1,48 +1,13 @@
 import { describe, it, expect, vi } from "vitest";
-import React from "react";
 import type { Seat } from "@rook/engine";
 import { DisconnectAlert } from "./DisconnectAlert";
 import type { DisconnectAlertProps } from "./DisconnectAlert";
+import { flattenElements, flattenText } from "@/utils/reactTree.fixtures";
 
 // Mock CSS modules
 vi.mock("./DisconnectAlert.module.css", () => ({
   default: { banner: "banner", message: "message", btn: "btn" },
 }));
-
-// ---------------------------------------------------------------------------
-// Tree helpers (same pattern as OnlineLobbyPage.test.tsx)
-// ---------------------------------------------------------------------------
-
-function flattenElements(node: React.ReactNode): React.ReactElement[] {
-  if (node == null || typeof node !== "object") return [];
-  if (!React.isValidElement(node)) return [];
-  const el = node as React.ReactElement;
-  const p = el.props as Record<string, unknown>;
-  const childrenProp = p.children as React.ReactNode | undefined;
-  const childNodes: React.ReactNode[] = Array.isArray(childrenProp)
-    ? childrenProp
-    : childrenProp != null
-    ? [childrenProp]
-    : [];
-  return [el, ...childNodes.flatMap(flattenElements)];
-}
-
-function flattenText(node: React.ReactNode): string {
-  if (node == null) return "";
-  if (typeof node === "string") return node;
-  if (typeof node === "number") return String(node);
-  if (typeof node === "boolean") return "";
-  if (!React.isValidElement(node)) return "";
-  const el = node as React.ReactElement;
-  const p = el.props as Record<string, unknown>;
-  const childrenProp = p.children as React.ReactNode | undefined;
-  const childNodes: React.ReactNode[] = Array.isArray(childrenProp)
-    ? childrenProp
-    : childrenProp != null
-    ? [childrenProp]
-    : [];
-  return childNodes.map(flattenText).join("");
-}
 
 // ---------------------------------------------------------------------------
 // Fixtures

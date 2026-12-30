@@ -31,8 +31,8 @@ export function loadGame(gameState: GameState, extra: Partial<AppStore> = {}) {
   useGameStore.setState({ gameState, ...extra });
 }
 
-export function dealtState(dealer: Seat): GameState {
-  return applyEvent(INITIAL_STATE, {
+export function gameStarted(dealer: Seat): GameEvent {
+  return {
     type: "GameStarted",
     seed: 42,
     dealer,
@@ -44,7 +44,11 @@ export function dealtState(dealer: Seat): GameState {
     ],
     rules: DEFAULT_RULES,
     timestamp: 1000,
-  });
+  };
+}
+
+export function dealtState(dealer: Seat): GameState {
+  return applyEvent(INITIAL_STATE, gameStarted(dealer));
 }
 
 export function bidWonBy(winner: Seat): GameState {

@@ -1,8 +1,10 @@
 import { useNavigate } from "react-router";
+import { useMisplayReportStore } from "@/store/misplayReportStore";
 import styles from "./LobbyPage.module.css";
 
 export default function LobbyPage() {
   const navigate = useNavigate();
+  const waitingCount = useMisplayReportStore((s) => s.saved.length);
 
   function handleNewGame() {
     void navigate("/setup");
@@ -23,6 +25,11 @@ export default function LobbyPage() {
       <button className={styles.onlineBtn} onClick={handleOnline}>
         Play Online
       </button>
+      {waitingCount > 0 && (
+        <p className={styles.waiting}>
+          {`${waitingCount} misplay ${waitingCount === 1 ? "report" : "reports"} waiting`}
+        </p>
+      )}
       <span className={styles.version}>v{__APP_VERSION__}</span>
     </div>
   );

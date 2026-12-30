@@ -214,6 +214,8 @@ Limits tests can't cover:
 
 - The chosen bid can change behind the flag screen when a player with a keyboard tabs past Cancel to the bid stepper: pothole (low) (dropped)
   - Risk: Low. The player may see a different bid amount after Cancel, but no bid is placed. It needs a keyboard and deliberate tabbing, so it's unlikely.
+- The keyboard opens over the flag screen when a player double-taps the flag button on a phone: pothole (low) (dropped)
+  - Risk: Low. The player has to dismiss the keyboard, with no report or play affected, and how likely it is on a real phone is unknown.
 
 ## Deferred findings
 
@@ -245,6 +247,12 @@ Limits tests can't cover:
   - Risk: Low. Someone could misplace a logger call while editing it, which is unlikely with the dev logging tests.
 - Design violation: `apps/web/src/store/gameStore.actions.ts` The four store-building functions pass 50 lines because they list their actions. Fix touches: none. Size: small. Splitting them gains nothing. (left)
   - Risk: Low. A mistake caused by their length is highly unlikely.
+- Design violation: `apps/web/src/pages/GamePage.test.tsx:28` The stand-in for the game store is written out in four test files. Fix touches: those 4 files and a new fixture. Size: small. Each file would still need its own mock call. (left)
+  - Risk: Low. One copy could fall behind a store change, which is unlikely because each is only a few lines.
+- Design violation: `apps/web/src/components/GameTable/GameTable.test.tsx` Builders for sample game states, scores and history rows are repeated across 8 test files. Fix touches: those files and a new fixture. Size: small. Those files are outside this story. (left)
+  - Risk: Low. A change to those data types means editing several copies, and a wrong test result from that is unlikely.
+- Design violation: `apps/web/src/pages/OnlineLobbyPage.test.tsx:1` This file and the tests for `PlayerSeat`, `HandHistoryTable`, `CurrentTrick`, `BiddingOverlay`, `ScoreBar` and `GameTable` are over 300 lines. Fix touches: those 7 files and the new ones they split into. Size: medium. None of them covers misplay reports. (left)
+  - Risk: Low. Tests there take longer to find, and a wrong result from that is unlikely.
 
 ## Walkthrough Checklist
 
@@ -839,3 +847,251 @@ export const createPlayerActions: StateCreator<AppStore, [], [], PlayerActions>;
 - `apps/web/src/store/gameStore.turns.test.ts` (new) covers a waiting bot turn being canceled by `startGame` and `resetGame`, using `gameStore.pause.fixtures.ts`.
 - `apps/web/src/store/gameStore.devLogging.test.ts` (new) covers the dev logger callbacks for finished hands, forced bids, human plays and bot decisions.
 - Both pass against the unsplit store, except the tests for the corrected `leadOrFollow`, which fail there. Each file is shown to fail when the behavior it covers is removed.
+
+## ADR: Saved misplay reports and the save action
+
+Added: slice 3 of report-bot-misplays-from-the-table, 2026-12-30
+
+### Context
+Reports have to outlive the app, and one bad entry or a refused write can't cost the player any other report. The flag screen already pauses the table and closes through `closeFlagScreen`. Slice 5 adds a list with send, mark as sent and delete on three screens.
+
+### Decision 1: How reports are stored
+
+| Option | Summary | Key cost |
+|---|---|---|
+| A: One `localStorage` key per report | Each save writes one new key. The list is every key with the report prefix | Listing walks all keys, and order comes from the saved time |
+| B: One key holding a JSON array | One read and one write | Every save rewrites every report, and one damaged character makes all of them unreadable |
+| C: Zustand's `persist` middleware | Library code | Same single key as B, and a refused write leaves memory and storage disagreeing |
+| D: Greenfield, IndexedDB | A record per report and far more space | Asynchronous, so saving needs a waiting state and a longer double-tap guard |
+
+### ✅ Recommendation: Option A, one key per report
+A save touches only its own key, so a refused write or an unreadable entry can't affect another report. It would be wrong if reports grew large or numbered in the thousands. `localStorage` usually holds about 5 MB, and a report is at most about 2,000 characters.
+
+- **Key:** `rookMisplayReport:` plus the report's identifier. The setting's key, `rookReportMisplays`, doesn't match the prefix.
+- **Value:** JSON with the saved time, the game identifier and the Slice 1 report text. The text brings its own version and checksum, so damage is detected.
+- **Hand number:** it is read from the report, and isn't stored twice.
+- **Unreadable:** bad JSON, a missing or mistyped field, or text that `parseMisplayReport` rejects. The entry is left in place, and its identifier is known from its key, which is all Slice 5's Delete needs.
+- **Refused write:** `setItem` throws and stores nothing. The save reports failure and the list is unchanged. A retry gets a new identifier.
+- **Identifiers:** reports and games both use `nanoid`, which `onlineGameStore.ts` already uses. `crypto.randomUUID` is missing on pages served without HTTPS.
+
+### Decision 2: Who owns the list and the save
+
+| Option | Summary | Key cost |
+|---|---|---|
+| A: A report store for the list, and a game store action for the save | The action builds the report, adds it and records the outcome. Screens read the count from the report store | A second store, and the game store depends on it |
+| B: The list lives in the game store | One store | The list outlives games, and `freshTable` and every table update would have to work around it |
+| C: `GamePage` builds and saves | No new action | The double-tap guard depends on a re-render between taps |
+| D: Plain storage functions, read when a screen mounts | No second store | The hand result screen stays mounted under the flag screen, so its count goes stale after a save in Slices 4 and 5 |
+
+### ✅ Recommendation: Option A, a report store and a game store action
+The action runs in one synchronous call, so a second tap always sees the first one's outcome. It would be wrong if reports were ever made outside an offline game.
+
+- Storage is the source of truth. The store reads it when the app loads and again after each successful add or remove.
+- The lobby shows the number of readable reports. Unreadable identifiers are kept in a separate list, so they never count.
+- Reading never throws. If storage is blocked, the list is empty and the lobby shows nothing.
+- `remove` ships with its test in this slice because the interface contract names it. Slice 5 is its first caller, and the release waits for Slice 5.
+
+### Decision 3: Where the game identifier lives
+
+| Option | Summary | Key cost |
+|---|---|---|
+| A: A game store field set in `startGame` | `gameId`, cleared by `freshTable` | One more state field |
+| B: Derived from the first event's seed and time | No new field | Depends on event contents staying the same |
+| C: On the `GameStarted` event | Travels with the log | Changes the event contract shared with online rooms |
+
+### ✅ Recommendation: Option A, a store field
+Slice 5 compares it with a report's `gameId` to tell whether that game is still in memory. It would be wrong if offline games were ever saved and reloaded, since the field would have to be saved with them.
+
+### Decision 4: Where the pickable plays come from
+
+| Option | Summary | Key cost |
+|---|---|---|
+| A: The web app filters `HandLog.decisions` | Bot plays whose trick is `tricksPlayed` or one less | Folds the event log when the screen renders |
+| B: An engine function returns the list | Reusable outside the web app | Puts a screen's rule in the engine, with one caller |
+| C: The web app reads `currentTrick` and `completedTricks` | No event log | Builds decisions a second way, and Slice 4 needs `HandLog` for bids anyway |
+
+### ✅ Recommendation: Option A, filter the hand log in the web app
+The picked item is the same decision the report is made from. It would be wrong if `tricksPlayed` rose before a trick cleared from the table. The reducer raises it on `TrickCompleted`, which the store holds back until the trick clears.
+
+- `HandLog` holds every hand, the nest and the discards. The screen receives only the picked-out plays, so it has no hidden card to show.
+- `createMisplayReport` errors can name a discard or a card. The screen shows fixed wording, and the engine's message goes to the console.
+
+### Decision 5: How a save is confirmed and the game resumes
+
+| Option | Summary | Key cost |
+|---|---|---|
+| A: The flag screen shows "Report saved" for 1.5 seconds, then closes | No buttons in that state | The game resumes 1.5 seconds later |
+| B: The screen closes at once, and a banner confirms | Fastest | The second tap of a double tap lands on the table and can pass a bid, choose trump or play a card |
+| C: "Report saved" with a Done button | The player sets the pace | One more tap for every report, and a double tap can hit Done |
+
+### ✅ Recommendation: Option A, confirm on the flag screen and close
+It absorbs a double tap and needs no extra tap. It would be wrong if the confirmation had to carry more than a few words.
+
+- The closing timer belongs to the flag screen and is cleared when it unmounts. A back gesture during the confirmation closes the screen at once, and an old timer can't close a screen opened later.
+- Closing goes through `closeFlagScreen`, so the pending step restarts its full delay as it does after Cancel.
+- The pick and note live in the flag screen's own state. A refused save leaves the screen mounted, so both stay. Cancel, back and a finished save all unmount it, which discards them.
+
+### Consequences
+- A prototype drove 25 all-Expert games through the real store. All 3,772 saved plays rebuilt to the original position, including 999 from hands the player won and discarded in. Creating and reading one took under half a millisecond.
+- `confirmDiscards` skips `_applyEvents` but still logs each discard in order, which is why those hands rebuild.
+- If an app update changes the rules so that a waiting report no longer replays, that report becomes unreadable on the phone.
+- A second open tab shows the old count until it saves, removes or reloads. Its saves can't overwrite the first tab's.
+- Safari may delete a website's stored data after seven days of use without a visit. Apps added to the home screen are exempt (not tested on a phone).
+- On the hand result screen, unless the game is over, the flag screen says there is nothing to report yet. Slice 4 fills it.
+- Slice 4 adds bids and trump as further groups of `HandDecision`. The pick, the save action and the stored report don't change.
+
+### Required tests
+
+| Requirement | Relied on by | Enforcing test |
+|---|---|---|
+| Loading the report store never throws | `App.tsx`, which loads the lobby and the table on every route | The store loads with an empty list when storage is missing, throws on access or throws on use |
+| A second tap on Save never reaches the table | `BiddingOverlay`, `TrumpPicker` and `GameTable`, which sit under the flag screen | After a save, the flag screen is still open, shows no button, and a second save adds nothing |
+| The pick and note survive a page re-render | `AnnouncementBanner`, whose timer re-renders `GamePage` during a pause | The same play is still picked after the screen receives a newly built list of plays |
+| Saving and listing leave other stored keys alone | `misplayReportSetting.ts` and the online display name | With both keys present, neither is listed as a report, and both are unchanged after an add and a remove |
+| The game store and the report agree on game and hand | Slice 5's check for a hand still being played | A saved report has the store's `gameId` and `handNumber`, and a new game gets a different `gameId` |
+
+## Slice 3 interface spec
+
+### Modules
+
+| File | Change |
+|---|---|
+| `apps/web/src/store/misplayReportStore.ts` (new) | The saved list and its storage |
+| `apps/web/src/store/gameStore.misplayReport.ts` (new) | The save action, as a Zustand slice |
+| `apps/web/src/store/gameStore.ts` | Adds the slice. `freshTable` and `startGame` set the new fields |
+| `apps/web/src/store/gameStore.types.ts` | The new fields and action |
+| `apps/web/src/store/gameStore.turns.ts` | `closeFlagScreen` resets `misplaySaveStatus` |
+| `apps/web/src/utils/flaggablePlays.ts` (new) | The pickable plays |
+| `apps/web/src/components/ReportMisplayOverlay/` | The pick, note, save and confirmation |
+| `apps/web/src/pages/GamePage.tsx` | `GameOverlayLayer` passes the plays, the status and the save action |
+| `apps/web/src/pages/LobbyPage.tsx`, `LobbyPage.module.css` | The waiting count |
+
+The engine, `gameStore.actions.ts`, `gameStore.events.ts` and `devCheat.ts` don't change.
+
+### Report store
+
+`apps/web/src/store/misplayReportStore.ts`:
+
+```ts
+export type SavedMisplayReport = {
+  id: string;
+  savedAt: number;      // milliseconds, from Date.now()
+  gameId: string;
+  report: MisplayReport; // report.hand.handNumber is the hand
+};
+
+export type MisplayReportStore = {
+  saved: SavedMisplayReport[]; // oldest first
+  unreadableIds: string[];
+  add: (entry: Pick<SavedMisplayReport, "gameId" | "report">) => boolean;
+  remove: (id: string) => boolean;
+};
+
+export const useMisplayReportStore: UseBoundStore<StoreApi<MisplayReportStore>>;
+```
+
+- The stored JSON is `{ savedAt, gameId, text }`, where `text` is `formatMisplayReport(report)`.
+- An entry is readable when `savedAt` is a finite number, `gameId` and `text` are strings, and `parseMisplayReport(text)` succeeds.
+- `add` and `remove` return false when storage refuses, and leave `saved` and `unreadableIds` as they were. Neither throws. On success, both read the list again.
+- All `localStorage` access, including reaching the object, sits inside the error handling.
+
+### Game store
+
+`apps/web/src/store/gameStore.types.ts`:
+
+```ts
+export type MisplaySaveStatus = "idle" | "saved" | "not-stored" | "not-rebuildable";
+
+// AppState
+gameId: string | null;
+misplaySaveStatus: MisplaySaveStatus;
+
+// AppActions
+saveMisplayReport: (flagged: HandDecision, note: string) => void;
+```
+
+`apps/web/src/store/gameStore.misplayReport.ts`:
+
+```ts
+type MisplayReportActions = Pick<AppActions, "saveMisplayReport">;
+export const createMisplayReportActions: StateCreator<AppStore, [], [], MisplayReportActions>;
+```
+
+- `freshTable()` sets `gameId` to null and `misplaySaveStatus` to `idle`. `startGame` then sets `gameId` to a new `nanoid()` in the same update.
+- `saveMisplayReport` does nothing if the flag screen is closed or the status is already `saved`.
+- It builds the hand with `handLogFromEvents(eventLog, gameState.handNumber)` and the report with `createMisplayReport`, passing `__APP_VERSION__`, which it reads when called.
+- With no `gameId`, no hand, or a failed creation, it logs the reason with `console.error` and sets `not-rebuildable`.
+- Otherwise it calls the report store's `add` and sets `saved` or `not-stored`.
+- It never closes the flag screen. The screen does that after the confirmation.
+
+### Pickable plays
+
+`apps/web/src/utils/flaggablePlays.ts`:
+
+```ts
+export type PlayDecision = Extract<HandDecision, { kind: "play" }>;
+export type FlaggablePlays = { current: PlayDecision[]; previous: PlayDecision[] };
+
+export function flaggablePlays(
+  eventLog: readonly GameEvent[],
+  gameState: Pick<GameState, "handNumber" | "tricksPlayed">,
+): FlaggablePlays;
+export function decisionKey(decision: PlayDecision): string; // unique within a hand
+```
+
+- `current` is trick index `tricksPlayed`, and `previous` is one less. Each is in the order played and leaves out human seats.
+- Both are empty when the log doesn't hold the hand.
+
+### Screens
+
+`apps/web/src/components/ReportMisplayOverlay/ReportMisplayOverlay.tsx`:
+
+```ts
+export type ReportMisplayOverlayProps = {
+  plays: FlaggablePlays;
+  saveStatus: MisplaySaveStatus;
+  onSave: (flagged: HandDecision, note: string) => void;
+  onClose: () => void;
+};
+export default function ReportMisplayOverlay(props: ReportMisplayOverlayProps);
+
+export type ReportMisplayViewProps = {
+  plays: FlaggablePlays;
+  saveStatus: MisplaySaveStatus;
+  picked: PlayDecision | null;
+  note: string;
+  onPick: (play: PlayDecision) => void;
+  onNoteChange: (note: string) => void;
+  onSave: () => void;
+  onCancel: () => void;
+};
+export function ReportMisplayView(props: ReportMisplayViewProps);
+```
+
+The overlay holds the pick, the note and the closing timer. The view is plain markup, following `SetupView`. Slice 2's `onCancel` prop is replaced by `onClose`.
+
+- **Picking:** two labeled radio groups, "Current trick" and "Previous trick", sharing one selection. Each choice reads like "P3 played Red 14" or "P4 played the Rook". `getSeatLabel` gives the name.
+- **Comparing picks:** the picked choice is matched by `decisionKey`, because the list is rebuilt on each page render.
+- **Empty current trick:** with a previous trick to pick from, "Current trick" says "No bot has played yet." In the first trick, "Previous trick" is left out.
+- **Nothing to pick:** "There is nothing to report yet." with only Cancel. The note and Save are left out.
+- **Note:** a labeled `textarea` with `maxLength` set to `MAX_MISPLAY_NOTE_LENGTH` and a counter like "12/500". `onNoteChange` also cuts the value to that length, because some browsers count an emoji as one character. Its text is 16 px, so iOS doesn't zoom in.
+- **Save:** disabled until a play is picked.
+- **`not-stored`:** "Your phone couldn't store this report. Try again or cancel." It has `role="alert"`. Save and Cancel stay available.
+- **`not-rebuildable`:** "This play can't be saved as a report. Pick another or cancel." It has `role="alert"`.
+- **`saved`:** the panel shows only "Report saved" with `role="status"`. An effect calls `onClose` after 1,500 ms and clears its timer on cleanup.
+- **Layout:** the panel scrolls inside the viewport. Save and Cancel start at least 52 px from the left edge, clear of the flag button, so a double tap on the flag can't press either.
+
+`GamePage.tsx`: `GameOverlayLayer` computes `flaggablePlays` only while `flagScreenOpen` is true. `onClose` is `closeFlagScreen`.
+
+`LobbyPage.tsx`: below Play Online, "1 misplay report waiting" or "3 misplay reports waiting". Nothing renders at zero.
+
+### Test files
+
+`__APP_VERSION__` isn't defined in the web tests. Tests that need it set it with `vi.stubGlobal`.
+
+- `apps/web/src/store/misplayReportStore.test.ts` (new): add, list and remove, reloading the app, a refused write with earlier reports unchanged, unreadable entries surviving a later save, blocked storage, and unrelated keys. The fake storage needs `length`, `key` and `removeItem`.
+- `apps/web/src/store/gameStore.misplayReport.test.ts` (new): the saved text rebuilds the position folded from the event log up to that play, ignoring `seed`, `version` and `handHistory`. Cases are the first hand, a later hand with scores, and a hand the player won and discarded in. It also covers the app version, double saves, a refused save and retry, resuming after a save, and game identifiers.
+- `apps/web/src/utils/flaggablePlays.test.ts` (new): the current and previous tricks, a full trick on the table and after it clears, no bot play yet, a trick led by the player, and human plays left out.
+- `apps/web/src/components/ReportMisplayOverlay/ReportMisplayOverlay.test.tsx`: the view's states, the note limit, the pick surviving a rebuilt list, and the closing timer with its cleanup. The two Slice 2 tests that call the overlay with only `onCancel` move to the view.
+- `apps/web/src/pages/GamePage.test.tsx`: the Cancel test uses `onClose`. New tests check that saving reaches the store, and that during a hand the flag screen's props hold no unplayed bot card, nest card or bot discard.
+- `apps/web/src/pages/LobbyPage.test.tsx` (new): no count, one, several, and an unreadable entry left out.

@@ -1,4 +1,4 @@
-import type { GameState, GameEvent, PlaceBid, PassBid, ShootMoon, CardId, Color, BotDifficulty, HandScore, Seat } from "@rook/engine";
+import type { GameState, GameEvent, PlaceBid, PassBid, ShootMoon, CardId, Color, BotDifficulty, HandDecision, HandScore, Seat } from "@rook/engine";
 import type { BotDecisionAnnotation, BidEvent } from "../devLog";
 
 export type OverlayKind = "none" | "bidding" | "nest" | "trump" | "hand-result" | "game-over";
@@ -6,6 +6,8 @@ export type OverlayKind = "none" | "bidding" | "nest" | "trump" | "hand-result" 
 export type PendingStep =
   | { kind: "bot-turn" }
   | { kind: "trick-clear"; events: GameEvent[] };
+
+export type MisplaySaveStatus = "idle" | "saved" | "not-stored" | "not-rebuildable";
 
 export type AppState = {
   gameState: GameState | null;
@@ -22,6 +24,8 @@ export type AppState = {
   flagScreenOpen: boolean;
   pendingStep: PendingStep | null;
   misplayReportsEnabled: boolean;
+  gameId: string | null;
+  misplaySaveStatus: MisplaySaveStatus;
   _devOnBotDecision: ((annotation: BotDecisionAnnotation) => void) | undefined;
   _devOnHandComplete: ((gameState: GameState) => void) | undefined;
   _devOnHandStart: ((timestamp: number, gameState: GameState) => void) | undefined;
@@ -47,6 +51,7 @@ export type AppActions = {
   openFlagScreen: () => void;
   closeFlagScreen: () => void;
   setMisplayReportsEnabled: (enabled: boolean) => void;
+  saveMisplayReport: (flagged: HandDecision, note: string) => void;
   _applyEvents: (events: GameEvent[]) => void;
   _scheduleNextTurn: () => void;
   _dispatchBotTurn: () => void;

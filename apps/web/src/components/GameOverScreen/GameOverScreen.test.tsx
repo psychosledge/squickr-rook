@@ -3,6 +3,7 @@ import React from "react";
 import { GameOverScreenView } from "./GameOverScreen";
 import type { GameOverScreenViewProps } from "./GameOverScreen";
 import type { HandScore } from "@rook/engine";
+import { flattenElements, flattenText, findByClass, findByProp } from "@/utils/reactTree.fixtures";
 
 // Mock CSS modules
 vi.mock("./GameOverScreen.module.css", () => ({
@@ -60,62 +61,6 @@ vi.mock("@/utils/handHistory", () => ({
     return history.map((_, i) => ({ handNumber: i + 1 }));
   },
 }));
-
-// ---------------------------------------------------------------------------
-// Tree helpers (same pattern as HandResultOverlay tests)
-// ---------------------------------------------------------------------------
-
-function flattenElements(node: React.ReactNode): React.ReactElement[] {
-  if (node == null || typeof node !== "object") return [];
-  if (!React.isValidElement(node)) return [];
-  const el = node as React.ReactElement;
-  const p = el.props as Record<string, unknown>;
-  const childrenProp = p.children as React.ReactNode | undefined;
-  const childNodes: React.ReactNode[] = Array.isArray(childrenProp)
-    ? childrenProp
-    : childrenProp != null
-    ? [childrenProp]
-    : [];
-  return [el, ...childNodes.flatMap(flattenElements)];
-}
-
-function flattenText(node: React.ReactNode): string {
-  if (node == null) return "";
-  if (typeof node === "string") return node;
-  if (typeof node === "number") return String(node);
-  if (typeof node === "boolean") return "";
-  if (!React.isValidElement(node)) return "";
-  const el = node as React.ReactElement;
-  const p = el.props as Record<string, unknown>;
-  const childrenProp = p.children as React.ReactNode | undefined;
-  const childNodes: React.ReactNode[] = Array.isArray(childrenProp)
-    ? childrenProp
-    : childrenProp != null
-    ? [childrenProp]
-    : [];
-  return childNodes.map(flattenText).join("");
-}
-
-function findByClass(
-  elements: React.ReactElement[],
-  classMatch: string,
-): React.ReactElement[] {
-  return elements.filter((el) => {
-    const p = el.props as Record<string, unknown>;
-    return typeof p.className === "string" && p.className.includes(classMatch);
-  });
-}
-
-/** Find component elements by a prop name that they receive */
-function findByProp(
-  elements: React.ReactElement[],
-  propName: string,
-): React.ReactElement[] {
-  return elements.filter((el) => {
-    const p = el.props as Record<string, unknown>;
-    return propName in p;
-  });
-}
 
 // ---------------------------------------------------------------------------
 // Fixtures

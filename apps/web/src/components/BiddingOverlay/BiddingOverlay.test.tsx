@@ -1,9 +1,15 @@
 import { describe, it, expect, vi } from "vitest";
-import React from "react";
 import type { GameState } from "@rook/engine";
 import { DEFAULT_RULES, BOT_PRESETS } from "@rook/engine";
 import { BiddingOverlayView } from "./BiddingOverlay";
 import type { BiddingOverlayViewProps } from "./BiddingOverlay";
+import {
+  flattenElements,
+  flattenText,
+  findByClass,
+  findByExactClass,
+  findButtons,
+} from "@/utils/reactTree.fixtures";
 
 // Mock CSS modules
 vi.mock("./BiddingOverlay.module.css", () => ({
@@ -27,66 +33,6 @@ vi.mock("./BiddingOverlay.module.css", () => ({
 vi.mock("@/utils/seatLabel", () => ({
   getSeatLabel: (seat: string) => `Label-${seat}`,
 }));
-
-// ---------------------------------------------------------------------------
-// Tree helpers
-// ---------------------------------------------------------------------------
-
-function flattenElements(node: React.ReactNode): React.ReactElement[] {
-  if (node == null || typeof node !== "object") return [];
-  if (!React.isValidElement(node)) return [];
-  const el = node as React.ReactElement;
-  const p = el.props as Record<string, unknown>;
-  const childrenProp = p.children as React.ReactNode | undefined;
-  const childNodes: React.ReactNode[] = Array.isArray(childrenProp)
-    ? childrenProp
-    : childrenProp != null
-    ? [childrenProp]
-    : [];
-  return [el, ...childNodes.flatMap(flattenElements)];
-}
-
-function flattenStrings(node: React.ReactNode): string[] {
-  if (node == null) return [];
-  if (typeof node === "string") return [node];
-  if (typeof node === "number") return [String(node)];
-  if (typeof node === "boolean") return [];
-  if (!React.isValidElement(node)) return [];
-  const el = node as React.ReactElement;
-  const p = el.props as Record<string, unknown>;
-  const childrenProp = p.children as React.ReactNode | undefined;
-  const childNodes: React.ReactNode[] = Array.isArray(childrenProp)
-    ? childrenProp
-    : childrenProp != null
-    ? [childrenProp]
-    : [];
-  return childNodes.flatMap(flattenStrings);
-}
-
-/** Find buttons by className match */
-function findButtons(
-  elements: React.ReactElement[],
-  classMatch: string
-): React.ReactElement[] {
-  return elements.filter((el) => {
-    if (el.type !== "button") return false;
-    const p = el.props as Record<string, unknown>;
-    return typeof p.className === "string" && p.className.includes(classMatch);
-  });
-}
-
-/** Find elements by className match (any tag) — exact match by default */
-function findByClass(
-  elements: React.ReactElement[],
-  classMatch: string,
-  exact = false
-): React.ReactElement[] {
-  return elements.filter((el) => {
-    const p = el.props as Record<string, unknown>;
-    if (typeof p.className !== "string") return false;
-    return exact ? p.className === classMatch : p.className.includes(classMatch);
-  });
-}
 
 // ---------------------------------------------------------------------------
 // Test fixtures
@@ -160,7 +106,6 @@ function makeViewProps(
 
 describe("BiddingOverlay — Stepper UX", () => {
 
-  // ── Test 1 ──────────────────────────────────────────────────────────────
   it("1. stepper shows the correct initial amount (minNextBid = 100) when no bids have been placed", () => {
     const props = makeViewProps(); // currentBid=0 → minNextBid=100, pickerAmount=100
     const element = BiddingOverlayView(props);
@@ -169,21 +114,18 @@ describe("BiddingOverlay — Stepper UX", () => {
     // No quick-bid button
     expect(findButtons(all, "quickBidBtn")).toHaveLength(0);
 
-    // Stepper amount should reflect minNextBid=100
     const amountEls = findByClass(all, "pickerAmount");
     expect(amountEls).toHaveLength(1);
-    const text = flattenStrings(amountEls[0]).join("");
+    const text = flattenText(amountEls[0]);
     expect(text).toBe("100");
   });
 
-  // ── Test 2 ──────────────────────────────────────────────────────────────
   it("2. stepper (+/− and confirm button) is always visible when it's the human's turn", () => {
     const props = makeViewProps(); // human's turn, minNextBid=100
     const element = BiddingOverlayView(props);
     const all = flattenElements(element!);
 
-    // Picker (stepper row) should always be visible — exact class match avoids "pickerAmount" false positive
-    const pickerDivs = findByClass(all, "picker", true);
+    const pickerDivs = findByExactClass(all, "picker");
     expect(pickerDivs).toHaveLength(1);
 
     // Confirm bid button should always be visible
@@ -198,7 +140,6 @@ describe("BiddingOverlay — Stepper UX", () => {
     expect(bidMoreLinks).toHaveLength(0);
   });
 
-  // ── Test 3 ──────────────────────────────────────────────────────────────
   it("3. stepper shows the correct initial amount (minNextBid)", () => {
     const props = makeViewProps({}, { pickerAmount: 100 });
     const element = BiddingOverlayView(props);
@@ -206,7 +147,7 @@ describe("BiddingOverlay — Stepper UX", () => {
 
     const amountEls = findByClass(all, "pickerAmount");
     expect(amountEls).toHaveLength(1);
-    const amountText = flattenStrings(amountEls[0]).join("");
+    const amountText = flattenText(amountEls[0]);
     expect(amountText).toBe("100");
   });
 
@@ -250,7 +191,6 @@ describe("BiddingOverlay — Stepper UX", () => {
     expect(plusProps.disabled).toBe(true);
   });
 
-  // ── Test 7 ──────────────────────────────────────────────────────────────
   it("7. stepper and confirm button are visible; no quick-bid button", () => {
     const props = makeViewProps({}, { pickerAmount: 100 });
     const element = BiddingOverlayView(props);
@@ -264,8 +204,7 @@ describe("BiddingOverlay — Stepper UX", () => {
     const quickBidBtns = findButtons(all, "quickBidBtn");
     expect(quickBidBtns).toHaveLength(0);
 
-    // Stepper always visible — exact class match avoids "pickerAmount" false positive
-    const pickerDivs = findByClass(all, "picker", true);
+    const pickerDivs = findByExactClass(all, "picker");
     expect(pickerDivs).toHaveLength(1);
 
     // Confirm bid always visible
@@ -273,7 +212,6 @@ describe("BiddingOverlay — Stepper UX", () => {
     expect(confirmBtns).toHaveLength(1);
   });
 
-  // ── Test 8 ──────────────────────────────────────────────────────────────
   it("8. 'Confirm bid: X' shows pickerAmount and calls onPlaceBid with that amount", () => {
     const onPlaceBid = vi.fn();
     const props = makeViewProps({}, { pickerAmount: 115, onPlaceBid });
@@ -283,7 +221,7 @@ describe("BiddingOverlay — Stepper UX", () => {
     const confirmBtns = findButtons(all, "confirmBidBtn");
     expect(confirmBtns).toHaveLength(1);
 
-    const btnText = flattenStrings(confirmBtns[0]).join("");
+    const btnText = flattenText(confirmBtns[0]);
     expect(btnText).toContain("115");
 
     const onClick = (confirmBtns[0].props as Record<string, unknown>).onClick as () => void;
@@ -399,8 +337,7 @@ describe("BiddingOverlay — inline moon confirm", () => {
     const all = flattenElements(element!);
     // moon button NOT present
     expect(findButtons(all, "moonBtn")).toHaveLength(0);
-    // confirm div IS present
-    expect(findByClass(all, "moonConfirm", true)).toHaveLength(1);
+    expect(findByExactClass(all, "moonConfirm")).toHaveLength(1);
     // yes and no buttons present
     expect(findButtons(all, "moonConfirmYes")).toHaveLength(1);
     expect(findButtons(all, "moonConfirmNo")).toHaveLength(1);
@@ -447,13 +384,12 @@ describe("BiddingOverlay — moon lockout (once someone has shot the moon)", () 
     };
   }
 
-  // ── Test 22 ──────────────────────────────────────────────────────────────
   it("22. numeric stepper (picker div) is NOT rendered when moonShooters.length > 0", () => {
     const props = makeViewProps(makeMoonShotState(), { pickerAmount: 200 });
     const element = BiddingOverlayView(props);
     const all = flattenElements(element!);
 
-    const pickerDivs = findByClass(all, "picker", true);
+    const pickerDivs = findByExactClass(all, "picker");
     expect(pickerDivs).toHaveLength(0);
   });
 

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { nanoid } from "nanoid";
 import type { AppState, AppStore } from "./gameStore.types";
 import { DEFAULT_RULES, BOT_PRESETS, OFFLINE_PLAYER_NAMES } from "@rook/engine";
 import type { GameEvent } from "@rook/engine";
@@ -6,6 +7,7 @@ import { readMisplayReportsEnabled, writeMisplayReportsEnabled } from "@/utils/m
 import { createEventActions } from "./gameStore.events";
 import { createTurnActions, stopWaitingTimer } from "./gameStore.turns";
 import { createPlayerActions } from "./gameStore.actions";
+import { createMisplayReportActions } from "./gameStore.misplayReport";
 
 /** The table with no game on it, with new arrays on every call. */
 export function freshTable() {
@@ -22,6 +24,8 @@ export function freshTable() {
     biddingThinkingSeat: null,
     flagScreenOpen: false,
     pendingStep: null,
+    gameId: null,
+    misplaySaveStatus: "idle",
   } satisfies Partial<AppState>;
 }
 
@@ -37,6 +41,7 @@ export const useGameStore = create<AppStore>((set, get, store) => ({
   ...createEventActions(set, get, store),
   ...createTurnActions(set, get, store),
   ...createPlayerActions(set, get, store),
+  ...createMisplayReportActions(set, get, store),
 
   startGame: (difficulties) => {
     const { botTimeoutId } = get();
@@ -61,6 +66,7 @@ export const useGameStore = create<AppStore>((set, get, store) => ({
     set({
       ...freshTable(),
       botDifficulties: difficulties,
+      gameId: nanoid(),
     });
 
     // Route through _applyEvents so all dev callbacks (including _devOnHandStart

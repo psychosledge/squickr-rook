@@ -13,6 +13,7 @@ import HandHistoryModal from "@/components/HandHistoryModal/HandHistoryModal";
 import LastTrickOverlay from "@/components/LastTrickOverlay/LastTrickOverlay";
 import ReportMisplayOverlay from "@/components/ReportMisplayOverlay/ReportMisplayOverlay";
 import type { GameState } from "@rook/engine";
+import { flaggablePlays } from "@/utils/flaggablePlays";
 import { sortHand } from "@/utils/sortHand";
 import { buildDifficultyLabels, buildSeatNames } from "@/utils/seatLabel";
 import { buildHandHistoryRows } from "@/utils/handHistory";
@@ -129,6 +130,9 @@ export function GameOverlayLayer({ gameState, showLastTrick, onCloseLastTrick, o
   const misplayReportsEnabled = useGameStore((s) => s.misplayReportsEnabled);
   const flagScreenOpen = useGameStore((s) => s.flagScreenOpen);
   const openFlagScreen = useGameStore((s) => s.openFlagScreen);
+  const eventLog = useGameStore((s) => s.eventLog);
+  const misplaySaveStatus = useGameStore((s) => s.misplaySaveStatus);
+  const saveMisplayReport = useGameStore((s) => s.saveMisplayReport);
   const closeFlagScreen = useGameStore((s) => s.closeFlagScreen);
 
   const flagButtonClass = historyModalOpen || overlay === "hand-result"
@@ -184,7 +188,14 @@ export function GameOverlayLayer({ gameState, showLastTrick, onCloseLastTrick, o
         </button>
       )}
 
-      {flagScreenOpen && <ReportMisplayOverlay onCancel={closeFlagScreen} />}
+      {flagScreenOpen && (
+        <ReportMisplayOverlay
+          plays={flaggablePlays(eventLog, gameState)}
+          saveStatus={misplaySaveStatus}
+          onSave={saveMisplayReport}
+          onClose={closeFlagScreen}
+        />
+      )}
     </>
   );
 }
