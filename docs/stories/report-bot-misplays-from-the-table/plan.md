@@ -63,13 +63,13 @@ Everything else: out
 ### Slice 2.1: Split the offline store into modules
 
 **Scope:** `gameStore.ts` is split so turn scheduling and pausing live in one module and player actions in another. Nothing changes for players.
-**Status:** not started
-**Commit:** —
+**Status:** ✅ done
+**Commit:** d862f66
 
-- [ ] Turn scheduling and pausing are in one module, player actions in another, and `gameStore.ts` puts them together.
-- [ ] `useGameStore` has the same state and actions as before.
-- [ ] Existing store tests pass with no change beyond import paths.
-- [ ] `pnpm -r test` passes.
+- [x] Turn scheduling and pausing are in one module, player actions in another, and `gameStore.ts` puts them together.
+- [x] `useGameStore` has the same state and actions as before.
+- [x] Existing store tests pass with no change beyond import paths.
+- [x] `pnpm -r test` passes.
 
 **Files:** `apps/web/src/store/gameStore.ts` and new store modules
 **Needs Architect:** yes. It decides which module owns the timers and how the modules share the store.
