@@ -124,16 +124,16 @@ Everything else: out
 ### Slice 4.1: Leave an offline game and continue it from the lobby
 
 **Scope:** Back from the offline table goes to the lobby, which offers Continue while a game is in progress. New Game always starts fresh.
-**Status:** not started
-**Commit:** —
+**Status:** ✅ done
+**Commit:** 143b4f8
 
-- [ ] One back press from the offline table opens the lobby.
-- [ ] The lobby shows Continue only while an offline game is in progress. It doesn't show once that game is over.
-- [ ] Continue returns to the same game, with nothing lost or repeated.
-- [ ] New Game opens Game Setup even with a game in progress. The old game is kept until Start Game is tapped, so backing out loses nothing.
-- [ ] Start Game replaces the old game, and none of its bot turns carry over.
-- [ ] Going back with the flag screen open closes it, and the game isn't paused on return.
-- [ ] `pnpm -r test` passes.
+- [x] One back press from the offline table opens the lobby.
+- [x] The lobby shows Continue only while an offline game is in progress. It doesn't show once that game is over.
+- [x] Continue returns to the same game, with nothing lost or repeated.
+- [x] New Game opens Game Setup even with a game in progress. The old game is kept until Start Game is tapped, so backing out loses nothing.
+- [x] Start Game replaces the old game, and none of its bot turns carry over.
+- [x] Going back with the flag screen open closes it, and the game isn't paused on return.
+- [x] `pnpm -r test` passes.
 
 **Files:** `apps/web/src/pages/SetupPage.tsx`, `LobbyPage.tsx` and tests
 **Needs Architect:** no.
