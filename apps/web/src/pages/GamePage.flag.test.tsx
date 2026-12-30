@@ -1,21 +1,17 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { ReactNode } from "react";
 import { useGameStore } from "@/store/gameStore";
 import { DELAY, store } from "@/store/gameStore.pause.fixtures";
 import type { OverlayKind } from "@/store/gameStore.types";
-import { playUntil, startExpertGame } from "@/store/misplayReport.fixtures";
-import { useMisplayReportStore } from "@/store/misplayReportStore";
 import { createEffectRunner } from "@/utils/reactEffects.fixtures";
 import type { RecordedEffect } from "@/utils/reactEffects.fixtures";
-import { installWorkingStorage, restoreStorage } from "@/utils/storage.fixtures";
 import BiddingOverlay from "@/components/BiddingOverlay/BiddingOverlay";
 import NestOverlay from "@/components/NestOverlay/NestOverlay";
 import TrumpPicker from "@/components/TrumpPicker/TrumpPicker";
 import HandResultOverlay from "@/components/HandResultOverlay/HandResultOverlay";
 import ReportMisplayOverlay from "@/components/ReportMisplayOverlay/ReportMisplayOverlay";
-import type { ReportMisplayOverlayProps } from "@/components/ReportMisplayOverlay/ReportMisplayOverlay";
 import GamePage from "./GamePage";
-import { elementsOf, pathOf, propsOf, setUpGamePage, showTable } from "./GamePage.fixtures";
+import { elementsOf, pathOf, setUpGamePage, showTable } from "./GamePage.fixtures";
 
 const fake = vi.hoisted(() => ({
   locationKey: "first",
@@ -166,66 +162,6 @@ describe("GamePage under the flag screen", () => {
     store().closeFlagScreen();
     expect(pathOf(GamePage(), component)).toBe(before);
   });
-});
-
-describe("GamePage flag screen", () => {
-  const flagScreenProps = () => propsOf(GamePage(), ReportMisplayOverlay) as ReportMisplayOverlayProps;
-
-  beforeEach(() => {
-    installWorkingStorage();
-    useMisplayReportStore.setState({ saved: [], unreadableIds: [] });
-    vi.stubGlobal("__APP_VERSION__", "9.8.7");
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-    restoreStorage();
-  });
-
-  it("saves the offered play to the phone and passes the outcome back", () => {
-    startExpertGame(1);
-    playUntil(() => store().gameState!.currentTrick.some(({ seat }) => seat !== "N"));
-    store().openFlagScreen();
-    const { plays, saveStatus, onSave } = flagScreenProps();
-    expect(saveStatus).toBe("idle");
-
-    onSave(plays.current[0]!, "why?");
-
-    const { saved } = useMisplayReportStore.getState();
-    expect(saved).toHaveLength(1);
-    expect(saved[0]!.report).toMatchObject({ flagged: plays.current[0], note: "why?" });
-    expect(flagScreenProps().saveStatus).toBe("saved");
-  });
-
-  it.each(["pass", "highest"] as const)(
-    "is given only cards already played, through whole hands where the player bids %s",
-    (playerBid) => {
-      startExpertGame(4);
-      const bidders = new Set<string>();
-      let mostShown = 0;
-
-      playUntil(() => {
-        const { eventLog, gameState } = store();
-        const { handNumber, bidder } = gameState!;
-        const played = eventLog.flatMap((e) =>
-          e.type === "CardPlayed" && e.handNumber === handNumber ? [e.cardId] : [],
-        );
-        store().openFlagScreen();
-        if (!store().flagScreenOpen) return true;
-        const shown = JSON.stringify(flagScreenProps()).match(/\b(?:ROOK|[BRGY]\d+)\b/g) ?? [];
-        store().closeFlagScreen();
-
-        expect(played).toEqual(expect.arrayContaining(shown));
-        if (bidder) bidders.add(bidder);
-        mostShown = Math.max(mostShown, shown.length);
-        return handNumber === 2;
-      }, playerBid);
-
-      expect(mostShown).toBe(6);
-      expect(bidders.has("N")).toBe(playerBid === "highest");
-    },
-  );
 });
 
 describe("GamePage leaving a paused table", () => {

@@ -13,7 +13,7 @@ import HandHistoryModal from "@/components/HandHistoryModal/HandHistoryModal";
 import LastTrickOverlay from "@/components/LastTrickOverlay/LastTrickOverlay";
 import ReportMisplayOverlay from "@/components/ReportMisplayOverlay/ReportMisplayOverlay";
 import type { GameState } from "@rook/engine";
-import { flaggablePlays } from "@/utils/flaggablePlays";
+import { flagScreenContent } from "@/utils/flagScreenContent";
 import { sortHand } from "@/utils/sortHand";
 import { buildDifficultyLabels, buildSeatNames } from "@/utils/seatLabel";
 import { buildHandHistoryRows } from "@/utils/handHistory";
@@ -79,7 +79,7 @@ export default function GamePage() {
 
       {historyModalOpen && (
         <HandHistoryModal
-          rows={buildHandHistoryRows(gameState.handHistory)}
+          rows={buildHandHistoryRows(gameState.handHistory, undefined, buildSeatNames(gameState.players))}
           onClose={closeHistoryModal}
         />
       )}
@@ -135,6 +135,7 @@ export function GameOverlayLayer({ gameState, showLastTrick, onCloseLastTrick, o
   const saveMisplayReport = useGameStore((s) => s.saveMisplayReport);
   const closeFlagScreen = useGameStore((s) => s.closeFlagScreen);
 
+  const seatNames = buildSeatNames(gameState.players);
   const flagButtonClass = historyModalOpen || overlay === "hand-result"
     ? `${styles.flagButton} ${styles.flagButtonCorner}`
     : styles.flagButton;
@@ -159,6 +160,7 @@ export function GameOverlayLayer({ gameState, showLastTrick, onCloseLastTrick, o
           runningScores={gameState.scores}
           onContinue={acknowledgeHandResult}
           handHistory={gameState.handHistory}
+          seatNames={seatNames}
         />
       )}
 
@@ -169,6 +171,7 @@ export function GameOverlayLayer({ gameState, showLastTrick, onCloseLastTrick, o
           reason={gameOverReason ?? "threshold-reached"}
           onPlayAgain={onPlayAgain}
           handHistory={gameState.handHistory}
+          seatNames={seatNames}
         />
       )}
 
@@ -177,7 +180,7 @@ export function GameOverlayLayer({ gameState, showLastTrick, onCloseLastTrick, o
           lastTrick={gameState.completedTricks[gameState.completedTricks.length - 1]!}
           trump={gameState.trump}
           humanSeat="N"
-          seatNames={buildSeatNames(gameState.players)}
+          seatNames={seatNames}
           onClose={onCloseLastTrick}
         />
       )}
@@ -190,7 +193,7 @@ export function GameOverlayLayer({ gameState, showLastTrick, onCloseLastTrick, o
 
       {flagScreenOpen && (
         <ReportMisplayOverlay
-          plays={flaggablePlays(eventLog, gameState)}
+          {...flagScreenContent({ eventLog, gameState, overlay, pendingHandScore })}
           saveStatus={misplaySaveStatus}
           onSave={saveMisplayReport}
           onClose={closeFlagScreen}

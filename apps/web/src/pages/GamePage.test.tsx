@@ -1,8 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { GameState } from "@rook/engine";
+import type { GameState, HandScore } from "@rook/engine";
+import { useGameStore } from "@/store/gameStore";
 import { store } from "@/store/gameStore.pause.fixtures";
 import GameOverScreen from "@/components/GameOverScreen/GameOverScreen";
 import GameTable from "@/components/GameTable/GameTable";
+import HandHistoryModal from "@/components/HandHistoryModal/HandHistoryModal";
+import HandResultOverlay from "@/components/HandResultOverlay/HandResultOverlay";
 import LastTrickOverlay from "@/components/LastTrickOverlay/LastTrickOverlay";
 import GamePage, { GameOverlayLayer } from "./GamePage";
 import { propsOf, setUpGamePage, showTable } from "./GamePage.fixtures";
@@ -49,6 +52,27 @@ describe("GamePage wiring to its screens", () => {
     showTable("none");
 
     expect(propsOf(GamePage(), GameTable).difficultyLabels).toEqual({ E: "Normal", S: "Normal", W: "Normal" });
+  });
+
+  it.each([
+    { name: "hand result", overlay: "hand-result" as const, component: HandResultOverlay },
+    { name: "game over", overlay: "game-over" as const, component: GameOverScreen },
+  ])("names the seats on the $name screen, so partners are You & P3 and P2 & P4", ({ overlay, component }) => {
+    showTable(overlay);
+
+    const { seatNames } = propsOf(GamePage(), component);
+
+    expect(seatNames).toEqual({ N: "You", E: "P2", S: "P3", W: "P4" });
+  });
+
+  it("names the bidders in the mid-game hand history as on the table", () => {
+    showTable("none");
+    const handHistory = [{ hand: 0, bidder: "N" }, { hand: 1, bidder: "E" }] as HandScore[];
+    useGameStore.setState({ gameState: { ...store().gameState!, handHistory }, historyModalOpen: true });
+
+    const { rows } = propsOf(GamePage(), HandHistoryModal);
+
+    expect(rows).toMatchObject([{ bidderLabel: "You" }, { bidderLabel: "P2" }]);
   });
 
   it("resets the game and goes to the lobby on Play Again", () => {

@@ -110,7 +110,7 @@ Everything else: out
 - [ ] A bid the rules forced on a seat isn't offered (existing: `BiddingComplete` carries `forced`).
 - [ ] A bot's trump choice can be picked once made. When the player chose trump, none is offered.
 - [ ] Bids and trump stay available for the whole hand, and bids can be flagged while bidding is under way.
-- [ ] On the hand result screen, the finished hand's final trick, bids and trump choice are offered, including when the next hand is already dealt or the game is over.
+- [ ] On the hand result screen, the finished hand's final trick, bids and trump choice are offered, including when the next hand is already dealt.
 - [ ] On the hand result screen, the flag screen shows each seat's ten dealt cards, its bids in order, and the scores at the start of the hand, all from the finished hand.
 - [ ] Those hands never show before the hand result screen, and nothing from the next hand ever shows.
 - [ ] A report saved there has the finished hand's cards and starting scores, and nothing from the next hand.
@@ -938,7 +938,7 @@ It absorbs a double tap and needs no extra tap. It would be wrong if the confirm
 - A second open tab shows the old count until it saves, removes or reloads. Its saves can't overwrite the first tab's.
 - Safari may delete a website's stored data after seven days of use without a visit. Apps added to the home screen are exempt (not tested on a phone).
 - On the hand result screen, unless the game is over, the flag screen says there is nothing to report yet. Slice 4 fills it.
-- Slice 4 adds bids and trump as further groups of `HandDecision`. The pick, the save action and the stored report don't change.
+- Slice 4 adds bids and trump as further groups of `HandDecision`. The save action saves the hand under review. The pick and the stored report don't change.
 
 ### Required tests
 

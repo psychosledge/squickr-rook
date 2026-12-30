@@ -1,9 +1,7 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { INITIAL_STATE, applyEvent, parseMisplayReport } from "@rook/engine";
-import type { GameState } from "@rook/engine";
-import { flaggablePlays } from "@/utils/flaggablePlays";
-import type { PlayDecision } from "@/utils/flaggablePlays";
-import { installWorkingStorage, restoreStorage, throws } from "@/utils/storage.fixtures";
+import { describe, it, expect, vi } from "vitest";
+import type { GameState, HandDecision } from "@rook/engine";
+import { flagScreenContent } from "@/utils/flagScreenContent";
+import { throws } from "@/utils/storage.fixtures";
 import {
   DELAY,
   LONG_WAIT,
@@ -14,60 +12,28 @@ import {
 } from "./gameStore.pause.fixtures";
 import { useGameStore } from "./gameStore";
 import { playUntil, startExpertGame } from "./misplayReport.fixtures";
-import { useMisplayReportStore } from "./misplayReportStore";
+import {
+  expectSavedPosition,
+  phoneStorage,
+  rebuiltFromStorage,
+  savedReports,
+  setUpSavedReports,
+} from "./savedMisplayReports.fixtures";
 
 setUpPausableTable();
+setUpSavedReports();
 
-let storage: Map<string, string>;
-
-beforeEach(() => {
-  storage = installWorkingStorage();
-  useMisplayReportStore.setState({ saved: [], unreadableIds: [] });
-  vi.stubGlobal("__APP_VERSION__", "9.8.7");
-});
-
-afterEach(restoreStorage);
-
-const savedReports = () => useMisplayReportStore.getState().saved;
-
-function offeredPlays(): PlayDecision[] {
-  const { current, previous } = flaggablePlays(store().eventLog, store().gameState!);
-  return [...previous, ...current];
+function offeredPlays(): HandDecision[] {
+  return flagScreenContent(store())
+    .decisionGroups.flatMap(({ decisions }) => decisions)
+    .filter(({ kind }) => kind === "play");
 }
 
-function openOnBotPlay(): PlayDecision {
+function openOnBotPlay(): HandDecision {
   startExpertGame(1);
   playUntil(() => offeredPlays().length > 0);
   store().openFlagScreen();
   return offeredPlays()[0]!;
-}
-
-function positionBefore(flagged: PlayDecision): GameState {
-  const { eventLog, gameState } = store();
-  let state = INITIAL_STATE;
-  for (const event of eventLog) {
-    if (
-      event.type === "CardPlayed" &&
-      event.handNumber === gameState!.handNumber &&
-      event.trickIndex === flagged.trickIndex &&
-      event.seat === flagged.seat
-    ) {
-      return state;
-    }
-    state = applyEvent(state, event);
-  }
-  throw new Error("the play isn't in the log");
-}
-
-/** A report leaves these fields out, and no bot reads them. */
-const withoutUnreported = (state: GameState) => ({ ...state, seed: 0, version: 0, handHistory: [] });
-
-function rebuiltFromStorage() {
-  const [stored] = [...storage.values()];
-  const { text } = JSON.parse(stored!) as { text: string };
-  const parsed = parseMisplayReport(text);
-  if (!parsed.ok) throw new Error(parsed.error);
-  return parsed;
 }
 
 describe("the position a saved report rebuilds", () => {
@@ -105,17 +71,7 @@ describe("the position a saved report rebuilds", () => {
     const offered = offeredPlays();
     expect(offered).toHaveLength(6);
 
-    for (const flagged of offered) {
-      storage.clear();
-      store().openFlagScreen();
-      store().saveMisplayReport(flagged, "");
-      expect(store().misplaySaveStatus).toBe("saved");
-      store().closeFlagScreen();
-
-      const { report, position } = rebuiltFromStorage();
-      expect(report.flagged).toEqual(flagged);
-      expect(withoutUnreported(position)).toEqual(withoutUnreported(positionBefore(flagged)));
-    }
+    offered.forEach((flagged) => expectSavedPosition(flagged, store().gameState!.handNumber));
   });
 });
 
@@ -127,7 +83,7 @@ describe("saving a report", () => {
 
     expect(store().misplaySaveStatus).toBe("saved");
     expect(savedReports()).toHaveLength(1);
-    expect(storage.size).toBe(1);
+    expect(phoneStorage().size).toBe(1);
     expect(rebuiltFromStorage().report).toMatchObject({ appVersion: "9.8.7", flagged, note: "Why the 9?" });
   });
 
@@ -147,7 +103,7 @@ describe("saving a report", () => {
     expect(store().flagScreenOpen).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
     expect(savedReports()).toHaveLength(1);
-    expect(storage.size).toBe(1);
+    expect(phoneStorage().size).toBe(1);
   });
 
   it("does nothing while the flag screen is closed", () => {
@@ -156,7 +112,7 @@ describe("saving a report", () => {
 
     store().saveMisplayReport(flagged, "");
 
-    expect(storage.size).toBe(0);
+    expect(phoneStorage().size).toBe(0);
     expect(store().misplaySaveStatus).toBe("idle");
   });
 
@@ -233,7 +189,7 @@ describe("a save that fails", () => {
 
     expect(store().misplaySaveStatus).toBe("not-rebuildable");
     expect(store().flagScreenOpen).toBe(true);
-    expect(storage.size).toBe(0);
+    expect(phoneStorage().size).toBe(0);
     expect(logged).toHaveBeenCalledOnce();
   });
 });
@@ -243,7 +199,7 @@ describe("a report's game and hand", () => {
     startExpertGame(2);
     const firstGame = store().gameId;
     expect(firstGame).toEqual(expect.any(String));
-    playUntil(() => store().gameState!.handNumber === 1 && offeredPlays().length > 0);
+    playUntil(() => store().gameState!.handNumber === 1 && store().gameState!.currentTrick.length === 4);
     expect(store().gameId).toBe(firstGame);
     store().openFlagScreen();
 

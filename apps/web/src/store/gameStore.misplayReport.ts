@@ -1,6 +1,7 @@
 import type { StateCreator } from "zustand";
-import { createMisplayReport, handLogFromEvents } from "@rook/engine";
+import { createMisplayReport } from "@rook/engine";
 import type { HandDecision, MisplayReport } from "@rook/engine";
+import { handUnderReview } from "@/utils/handUnderReview";
 import type { AppActions, AppState, AppStore } from "./gameStore.types";
 import { useMisplayReportStore } from "./misplayReportStore";
 
@@ -25,16 +26,13 @@ export const createMisplayReportActions: StateCreator<AppStore, [], [], MisplayR
   },
 });
 
-function buildReportEntry(
-  { gameId, gameState, eventLog }: AppState,
-  flagged: HandDecision,
-  note: string,
-): ReportEntry {
-  if (gameId === null || gameState === null) return { ok: false, error: "There is no game to report on." };
+function buildReportEntry(state: AppState, flagged: HandDecision, note: string): ReportEntry {
+  const { gameId } = state;
+  if (gameId === null) return { ok: false, error: "There is no game to report on." };
 
-  const hand = handLogFromEvents(eventLog, gameState.handNumber);
-  if (hand === null) return { ok: false, error: "The event log doesn't hold this hand." };
+  const review = handUnderReview(state);
+  if (review === null) return { ok: false, error: "The event log doesn't hold this hand." };
 
-  const created = createMisplayReport({ hand, flagged, appVersion: __APP_VERSION__, note });
+  const created = createMisplayReport({ hand: review.hand, flagged, appVersion: __APP_VERSION__, note });
   return created.ok ? { ok: true, gameId, report: created.report } : created;
 }

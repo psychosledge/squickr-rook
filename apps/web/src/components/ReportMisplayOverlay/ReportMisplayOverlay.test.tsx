@@ -4,7 +4,7 @@ import { createEffectRunner } from "@/utils/reactEffects.fixtures";
 import type { RecordedEffect } from "@/utils/reactEffects.fixtures";
 import ReportMisplayOverlay, { ReportMisplayView } from "./ReportMisplayOverlay";
 import type { ReportMisplayOverlayProps, ReportMisplayViewProps } from "./ReportMisplayOverlay";
-import { play, renderView, twoTricks } from "./ReportMisplayOverlay.fixtures";
+import { finishedHand, play, renderView, trumpAndBids, twoTricks } from "./ReportMisplayOverlay.fixtures";
 
 const hooks = vi.hoisted(() => ({
   states: [] as unknown[],
@@ -41,7 +41,8 @@ describe("ReportMisplayOverlay", () => {
 
   function mount(overrides: Partial<ReportMisplayOverlayProps> = {}) {
     let props: ReportMisplayOverlayProps = {
-      plays: twoTricks(),
+      decisionGroups: twoTricks(),
+      finishedHand: null,
       saveStatus: "idle",
       onSave: vi.fn(),
       onClose: vi.fn(),
@@ -72,6 +73,12 @@ describe("ReportMisplayOverlay", () => {
     expect(props.onSave).toHaveBeenCalledExactlyOnceWith(play(1, "S", "R14"), "too high");
   });
 
+  it("passes the finished hand to its view", () => {
+    const { render } = mount({ finishedHand: finishedHand() });
+
+    expect(render().finishedHand).toEqual(finishedHand());
+  });
+
   it("saves nothing without a pick", () => {
     const { props, render } = mount();
 
@@ -96,17 +103,21 @@ describe("ReportMisplayOverlay", () => {
     expect(render().note).toBe("x".repeat(MAX_MISPLAY_NOTE_LENGTH));
   });
 
-  it("keeps the same play picked after receiving a newly built list", () => {
-    const { render } = mount();
-    render().onPick(twoTricks().previous[1]!);
+  it.each([
+    { name: "play", groupIndex: 1, choice: 1, checked: 3 },
+    { name: "trump choice", groupIndex: 2, choice: 0, checked: 5 },
+    { name: "repeat bid", groupIndex: 3, choice: 3, checked: 9 },
+  ])("keeps the same $name picked after receiving newly built lists", ({ groupIndex, choice, checked }) => {
+    const groupsNow = () => [...twoTricks(), ...trumpAndBids()];
+    const { render } = mount({ decisionGroups: groupsNow() });
+    render().onPick(groupsNow()[groupIndex]!.decisions[choice]!);
     render().onNoteChange("kept");
 
-    const view = render({ plays: twoTricks() });
+    const view = render({ decisionGroups: groupsNow() });
 
-    const { groups } = renderView(view);
-    expect(groups.flatMap((group) => group.radios.map((radio) => radio.checked))).toEqual([
-      false, false, false, true, false,
-    ]);
+    const radios = renderView(view).groups.flatMap((group) => group.radios);
+    expect(radios).toHaveLength(10);
+    expect(radios.flatMap((radio, i) => (radio.checked ? [i] : []))).toEqual([checked]);
     expect(view.note).toBe("kept");
   });
 
@@ -131,7 +142,7 @@ describe("ReportMisplayOverlay", () => {
 
     render({ saveStatus: "saved" });
     vi.advanceTimersByTime(1000);
-    render({ plays: twoTricks() });
+    render({ decisionGroups: twoTricks() });
     vi.advanceTimersByTime(499);
     expect(props.onClose).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);

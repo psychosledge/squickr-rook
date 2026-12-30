@@ -3,28 +3,33 @@ import type { ReactNode } from "react";
 import { MAX_MISPLAY_NOTE_LENGTH } from "@rook/engine";
 import type { HandDecision } from "@rook/engine";
 import type { MisplaySaveStatus } from "@/store/gameStore.types";
-import { getCardDisplay } from "@/utils/cardDisplay";
-import { decisionKey } from "@/utils/flaggablePlays";
-import type { FlaggablePlays, PlayDecision } from "@/utils/flaggablePlays";
-import { getSeatLabel } from "@/utils/seatLabel";
+import { describeDecision } from "@/utils/decisionText";
+import { decisionKey } from "@/utils/flagScreenContent";
+import type { DecisionGroup, FlagScreenContent } from "@/utils/flagScreenContent";
+import DealtHands from "./DealtHands";
 import styles from "./ReportMisplayOverlay.module.css";
 
 const CONFIRMATION_MS = 1500;
 
 const SAVE_ERRORS: Partial<Record<MisplaySaveStatus, string>> = {
   "not-stored": "Your phone couldn't store this report. Try again or cancel.",
-  "not-rebuildable": "This play can't be saved as a report. Pick another or cancel.",
+  "not-rebuildable": "This choice can't be saved as a report. Pick another or cancel.",
 };
 
-export type ReportMisplayOverlayProps = {
-  plays: FlaggablePlays;
+export type ReportMisplayOverlayProps = FlagScreenContent & {
   saveStatus: MisplaySaveStatus;
   onSave: (flagged: HandDecision, note: string) => void;
   onClose: () => void;
 };
 
-export default function ReportMisplayOverlay({ plays, saveStatus, onSave, onClose }: ReportMisplayOverlayProps) {
-  const [picked, setPicked] = useState<PlayDecision | null>(null);
+export default function ReportMisplayOverlay({
+  decisionGroups,
+  finishedHand,
+  saveStatus,
+  onSave,
+  onClose,
+}: ReportMisplayOverlayProps) {
+  const [picked, setPicked] = useState<HandDecision | null>(null);
   const [note, setNote] = useState("");
 
   useEffect(() => {
@@ -39,7 +44,8 @@ export default function ReportMisplayOverlay({ plays, saveStatus, onSave, onClos
 
   return (
     <ReportMisplayView
-      plays={plays}
+      decisionGroups={decisionGroups}
+      finishedHand={finishedHand}
       saveStatus={saveStatus}
       picked={picked}
       note={note}
@@ -51,19 +57,19 @@ export default function ReportMisplayOverlay({ plays, saveStatus, onSave, onClos
   );
 }
 
-export type ReportMisplayViewProps = {
-  plays: FlaggablePlays;
+export type ReportMisplayViewProps = FlagScreenContent & {
   saveStatus: MisplaySaveStatus;
-  picked: PlayDecision | null;
+  picked: HandDecision | null;
   note: string;
-  onPick: (play: PlayDecision) => void;
+  onPick: (decision: HandDecision) => void;
   onNoteChange: (note: string) => void;
   onSave: () => void;
   onCancel: () => void;
 };
 
 export function ReportMisplayView({
-  plays,
+  decisionGroups,
+  finishedHand,
   saveStatus,
   picked,
   note,
@@ -80,8 +86,7 @@ export function ReportMisplayView({
     );
   }
 
-  const hasPreviousPlays = plays.previous.length > 0;
-  const hasPlays = plays.current.length > 0 || hasPreviousPlays;
+  const hasDecisions = decisionGroups.length > 0;
   const saveError = SAVE_ERRORS[saveStatus];
 
   return (
@@ -89,22 +94,20 @@ export function ReportMisplayView({
       <h2 className={styles.title}>Report misplay</h2>
       <p className={styles.message}>The game is paused.</p>
 
-      {hasPlays ? (
-        <>
-          <PlayGroup title="Current trick" plays={plays.current} picked={picked} onPick={onPick} />
-          {hasPreviousPlays && (
-            <PlayGroup title="Previous trick" plays={plays.previous} picked={picked} onPick={onPick} />
-          )}
-          <NoteField note={note} onNoteChange={onNoteChange} />
-        </>
-      ) : (
-        <p className={styles.message}>There is nothing to report yet.</p>
-      )}
+      {finishedHand && <DealtHands {...finishedHand} />}
+
+      <DecisionForm
+        decisionGroups={decisionGroups}
+        picked={picked}
+        note={note}
+        onPick={onPick}
+        onNoteChange={onNoteChange}
+      />
 
       {saveError && <p className={styles.error} role="alert">{saveError}</p>}
 
       <div className={styles.actions}>
-        {hasPlays && (
+        {hasDecisions && (
           <button className={styles.btn} disabled={picked === null} onClick={onSave}>Save</button>
         )}
         <button className={`${styles.btn} ${styles.cancelBtn}`} onClick={onCancel}>Cancel</button>
@@ -123,28 +126,44 @@ function Dialog({ children }: { children: ReactNode }) {
   );
 }
 
-type PlayGroupProps = {
-  title: string;
-  plays: PlayDecision[];
-  picked: PlayDecision | null;
-  onPick: (play: PlayDecision) => void;
+type DecisionFormProps = Pick<
+  ReportMisplayViewProps,
+  "decisionGroups" | "picked" | "note" | "onPick" | "onNoteChange"
+>;
+
+function DecisionForm({ decisionGroups, picked, note, onPick, onNoteChange }: DecisionFormProps) {
+  if (decisionGroups.length === 0) return <p className={styles.message}>There is nothing to report yet.</p>;
+
+  return (
+    <>
+      {decisionGroups.map((group) => (
+        <DecisionFieldset key={group.title} {...group} picked={picked} onPick={onPick} />
+      ))}
+      <NoteField note={note} onNoteChange={onNoteChange} />
+    </>
+  );
+}
+
+type DecisionFieldsetProps = DecisionGroup & {
+  picked: HandDecision | null;
+  onPick: (decision: HandDecision) => void;
 };
 
-function PlayGroup({ title, plays, picked, onPick }: PlayGroupProps) {
+function DecisionFieldset({ title, decisions, picked, onPick }: DecisionFieldsetProps) {
   const pickedKey = picked && decisionKey(picked);
   return (
     <fieldset className={styles.group}>
       <legend className={styles.groupTitle}>{title}</legend>
-      {plays.length === 0 && <p className={styles.empty}>No bot has played yet.</p>}
-      {plays.map((play) => (
-        <label key={decisionKey(play)} className={styles.choice}>
+      {decisions.length === 0 && <p className={styles.empty}>No bot has played yet.</p>}
+      {decisions.map((decision) => (
+        <label key={decisionKey(decision)} className={styles.choice}>
           <input
             type="radio"
-            name="flagged-play"
-            checked={decisionKey(play) === pickedKey}
-            onChange={() => onPick(play)}
+            name="flagged-decision"
+            checked={decisionKey(decision) === pickedKey}
+            onChange={() => onPick(decision)}
           />
-          {describePlay(play)}
+          {describeDecision(decision)}
         </label>
       ))}
     </fieldset>
@@ -172,10 +191,4 @@ function NoteField({ note, onNoteChange }: NoteFieldProps) {
       <p className={styles.counter}>{`${note.length}/${MAX_MISPLAY_NOTE_LENGTH}`}</p>
     </>
   );
-}
-
-function describePlay({ seat, cardId }: PlayDecision): string {
-  const { colorName, label } = getCardDisplay(cardId);
-  const card = cardId === "ROOK" ? "the Rook" : `${colorName} ${label}`;
-  return `${getSeatLabel(seat)} played ${card}`;
 }
