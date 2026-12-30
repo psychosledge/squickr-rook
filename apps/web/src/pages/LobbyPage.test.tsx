@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { useGameStore } from "@/store/gameStore";
+import { dealtState, loadGame } from "@/store/gameStore.pause.fixtures";
 import { sampleReport } from "@/store/misplayReport.fixtures";
 import { useMisplayReportStore } from "@/store/misplayReportStore";
 import { installWorkingStorage, restoreStorage } from "@/utils/storage.fixtures";
@@ -8,6 +10,12 @@ import { collectTree } from "@/utils/reactTree.fixtures";
 vi.mock("react-router", () => ({
   useNavigate: () => vi.fn(),
 }));
+
+vi.mock("@/store/gameStore", async (importOriginal) => {
+  const { useGameStore: real } = await importOriginal<typeof import("@/store/gameStore")>();
+  const readWithoutSubscribing = (selector: (s: unknown) => unknown) => selector(real.getState());
+  return { useGameStore: Object.assign(readWithoutSubscribing, real) };
+});
 
 vi.mock("@/store/misplayReportStore", async (importOriginal) => {
   const { useMisplayReportStore: real } = await importOriginal<typeof import("@/store/misplayReportStore")>();
@@ -30,11 +38,36 @@ beforeEach(() => {
   vi.stubGlobal("__APP_VERSION__", "9.8.7");
   installWorkingStorage();
   useMisplayReportStore.setState({ saved: [], unreadableIds: [] });
+  useGameStore.getState().resetGame();
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
   restoreStorage();
+});
+
+describe("LobbyPage Continue", () => {
+  it("doesn't show with no game", () => {
+    expect(lobbyLines()).not.toContain("Continue");
+  });
+
+  it.each(["none", "bidding", "nest", "trump", "hand-result"] as const)(
+    "shows during a game when overlay is %s",
+    (overlay) => {
+      loadGame(dealtState("N"), { overlay });
+
+      expect(lobbyLines()).toContain("Continue");
+    },
+  );
+
+  it("shows while the final hand result is still open, and not once the game over screen is reached", () => {
+    loadGame({ ...dealtState("N"), phase: "finished", winner: "NS" }, { overlay: "hand-result" });
+    expect(lobbyLines()).toContain("Continue");
+
+    useGameStore.getState().acknowledgeHandResult();
+
+    expect(lobbyLines()).not.toContain("Continue");
+  });
 });
 
 describe("LobbyPage waiting reports", () => {

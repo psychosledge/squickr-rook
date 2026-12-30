@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { useNavigate } from "react-router";
 import { useGameStore } from "@/store/gameStore";
 import { BOT_DIFFICULTY_LABELS } from "@rook/engine";
@@ -130,7 +129,6 @@ export function SetupView({
 
 export default function SetupPage() {
   const navigate = useNavigate();
-  const gameState = useGameStore((s) => s.gameState);
   const botDifficulties = useGameStore((s) => s.botDifficulties);
   const setAllBotDifficulty = useGameStore((s) => s.setAllBotDifficulty);
   const setBotDifficultySeat = useGameStore((s) => s.setBotDifficultySeat);
@@ -138,14 +136,9 @@ export default function SetupPage() {
   const setMisplayReportsEnabled = useGameStore((s) => s.setMisplayReportsEnabled);
   const startGame = useGameStore((s) => s.startGame);
 
-  // If a game is already in progress, skip setup and go straight to it
-  useEffect(() => {
-    if (gameState !== null) void navigate("/game");
-  }, [gameState, navigate]);
-
   function handleStart() {
     startGame(botDifficulties);
-    void navigate("/game");
+    void navigate("/game", { replace: true });
   }
 
   return (

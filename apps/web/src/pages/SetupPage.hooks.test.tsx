@@ -4,11 +4,6 @@ import SetupPage, { SetupView } from "./SetupPage";
 import type { SetupViewProps } from "./SetupPage";
 import { flattenElements } from "@/utils/reactTree.fixtures";
 
-vi.mock("react", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("react")>();
-  return { ...actual, useEffect: () => {} };
-});
-
 vi.mock("react-router", () => ({
   useNavigate: () => vi.fn(),
 }));

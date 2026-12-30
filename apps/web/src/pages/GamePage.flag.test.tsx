@@ -202,4 +202,16 @@ describe("GamePage leaving a paused table", () => {
     expect(store().eventLog).toHaveLength(1);
     expect(store().eventLog[0]).toMatchObject({ seat: "E" });
   });
+
+  it("isn't paused on return, and coming back adds no bot turn", () => {
+    pauseOnBotTurn().unmount();
+
+    const returned = mountPage().render();
+
+    expect(elementsOf(returned).some((el) => el.type === ReportMisplayOverlay)).toBe(false);
+    expect(store().eventLog).toHaveLength(0);
+    expect(vi.getTimerCount()).toBe(1);
+    vi.advanceTimersByTime(DELAY);
+    expect(store().eventLog).toHaveLength(1);
+  });
 });

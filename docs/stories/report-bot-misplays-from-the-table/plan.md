@@ -216,6 +216,16 @@ Limits tests can't cover:
   - Risk: Low. The player may see a different bid amount after Cancel, but no bid is placed. It needs a keyboard and deliberate tabbing, so it's unlikely.
 - The keyboard opens over the flag screen when a player double-taps the flag button on a phone: pothole (low) (dropped)
   - Risk: Low. The player has to dismiss the keyboard, with no report or play affected, and how likely it is on a real phone is unknown.
+- The hand history window is still open over the table when a player presses back with it open, then taps Continue: pothole (medium)
+  - Risk: Low. The player has to close the window again, which is fairly likely now and then, and the game is unaffected.
+- The back button keeps returning to the lobby when a player taps Play Again and then presses back: pothole (medium)
+  - Risk: Low. The player has to leave the app another way, which is fairly likely after a finished game, and nothing is lost.
+- An announcement shows again for its full 3 seconds when a player leaves while it's showing, then taps Continue: pothole (low) (dropped)
+  - Risk: Low. The player sees an old message briefly, which is unlikely because it needs leaving within those 3 seconds.
+- The bid amount goes back to the minimum when a player raises it, leaves before confirming, then taps Continue: pothole (low) (dropped)
+  - Risk: Low. The player has to raise it again, which is unlikely, and no bid is placed for them.
+- Back leaves the app and ends the game when a player opens `/setup` from a bookmark and taps Start Game: pothole (low) (dropped)
+  - Risk: Low. That player loses the game, which is highly unlikely because the installed app opens at the lobby.
 
 ## Deferred findings
 
