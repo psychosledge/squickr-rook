@@ -78,22 +78,22 @@ Everything else: out
 ### Slice 3: Pick a bot's play and save the report
 
 **Scope:** The flag screen lists bot plays, takes a note, and saves on the phone. The lobby shows the waiting count. No bids, trump choices or sending.
-**Status:** not started
-**Commit:** —
+**Status:** ✅ done
+**Commit:** 028a5b8
 
-- [ ] The screen offers every bot play in the current and previous trick of the hand, labeled with table name and card. The player's own plays can't be picked.
-- [ ] A completed trick still on the table counts as the current trick. Once it clears, it is the previous trick, and the current trick is empty until someone leads.
-- [ ] Before any bot has played, the screen says there is nothing to report yet, and Cancel works.
-- [ ] Save needs a picked play. A note is optional.
-- [ ] The note stops at 500 characters, and the screen shows the limit.
-- [ ] While a hand is being played, the screen shows no unplayed bot card, nest card or bot discard.
-- [ ] Saving stores one report, confirms it, and resumes the game. Double-tapping Save stores one.
-- [ ] A saved report rebuilds to the position the bot faced, in any hand, including ones where the player won the bid and discarded.
-- [ ] The report carries the running app's version (`__APP_VERSION__`).
-- [ ] Reports survive closing the app, and the lobby shows how many are waiting, or nothing when there are none.
-- [ ] If the phone refuses to store a report, the screen says so, keeps the pick and note, and allows retry or Cancel. Earlier reports are untouched.
-- [ ] One unreadable stored report doesn't block the lobby, hide the others, or get erased by a later save.
-- [ ] `pnpm -r test` passes.
+- [x] The screen offers every bot play in the current and previous trick of the hand, labeled with table name and card. The player's own plays can't be picked.
+- [x] A completed trick still on the table counts as the current trick. Once it clears, it is the previous trick, and the current trick is empty until someone leads.
+- [x] Before any bot has played, the screen says there is nothing to report yet, and Cancel works.
+- [x] Save needs a picked play. A note is optional.
+- [x] The note stops at 500 characters, and the screen shows the limit.
+- [x] While a hand is being played, the screen shows no unplayed bot card, nest card or bot discard.
+- [x] Saving stores one report, confirms it, and resumes the game. Double-tapping Save stores one.
+- [x] A saved report rebuilds to the position the bot faced, in any hand, including ones where the player won the bid and discarded.
+- [x] The report carries the running app's version (`__APP_VERSION__`).
+- [x] Reports survive closing the app, and the lobby shows how many are waiting, or nothing when there are none.
+- [x] If the phone refuses to store a report, the screen says so, keeps the pick and note, and allows retry or Cancel. Earlier reports are untouched.
+- [x] One unreadable stored report doesn't block the lobby, hide the others, or get erased by a later save.
+- [x] `pnpm -r test` passes.
 
 **Files:** `ReportMisplayOverlay/`, `apps/web/src/store/misplayReportStore.ts` (new) and test, `gameStore.ts`, `GamePage.tsx`, `apps/web/src/pages/LobbyPage.tsx` and test (new)
 **Needs Architect:** yes. Saving structured data on the phone is new to the web app.
