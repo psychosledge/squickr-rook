@@ -83,11 +83,6 @@
   }
 }
 
-.waiting {
-  font-size: 0.9rem;
-  color: var(--color-text);
-}
-
 .version {
   position: absolute;
   bottom: 12px;

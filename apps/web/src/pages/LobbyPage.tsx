@@ -1,12 +1,14 @@
+import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useGameStore } from "@/store/gameStore";
-import { useMisplayReportStore } from "@/store/misplayReportStore";
+import WaitingReportsButton from "@/components/WaitingReports/WaitingReportsButton";
+import WaitingReportsList from "@/components/WaitingReports/WaitingReportsList";
 import styles from "./LobbyPage.module.css";
 
 export default function LobbyPage() {
   const navigate = useNavigate();
   const gameInProgress = useGameStore((s) => s.gameState !== null && s.overlay !== "game-over");
-  const waitingCount = useMisplayReportStore((s) => s.saved.length);
+  const [waitingListOpen, setWaitingListOpen] = useState(false);
 
   function handleContinue() {
     void navigate("/game");
@@ -36,12 +38,10 @@ export default function LobbyPage() {
       <button className={styles.onlineBtn} onClick={handleOnline}>
         Play Online
       </button>
-      {waitingCount > 0 && (
-        <p className={styles.waiting}>
-          {`${waitingCount} misplay ${waitingCount === 1 ? "report" : "reports"} waiting`}
-        </p>
-      )}
+      <WaitingReportsButton onOpen={() => setWaitingListOpen(true)} />
       <span className={styles.version}>v{__APP_VERSION__}</span>
+
+      {waitingListOpen && <WaitingReportsList onClose={() => setWaitingListOpen(false)} />}
     </div>
   );
 }

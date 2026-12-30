@@ -13,7 +13,7 @@ const fake = vi.hoisted(() => ({
 
 vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react")>();
-  return { ...actual, useEffect: (run: () => void) => run() };
+  return { ...actual, useState: <T,>(initial: T) => [initial, () => {}], useEffect: (run: () => void) => run() };
 });
 
 vi.mock("react-router", async (importOriginal) => {

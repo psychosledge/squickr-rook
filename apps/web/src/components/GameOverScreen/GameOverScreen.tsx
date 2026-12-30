@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import type { HandScore, Seat, Team } from "@rook/engine";
 import { teamDisplay } from "@/utils/seatLabel";
 import { buildHandHistoryRows } from "@/utils/handHistory";
@@ -14,10 +15,9 @@ type Props = {
   seatNames?: Partial<Record<Seat, string>>;
   /** The team the local human player is on. Defaults to "NS" (single-player). */
   humanTeam?: Team;
+  waitingReports?: ReactNode;
 };
 
-// ── Pure render helper (state is passed in explicitly) ────────────────────────
-// Exported so tests can call it directly without hitting React hooks.
 export type GameOverScreenViewProps = Props & {
   showHandLog: boolean;
   onToggleHandLog: () => void;
@@ -31,6 +31,7 @@ export function GameOverScreenView({
   handHistory,
   seatNames,
   humanTeam = "NS",
+  waitingReports,
   showHandLog,
   onToggleHandLog,
 }: GameOverScreenViewProps) {
@@ -76,6 +77,8 @@ export function GameOverScreenView({
             <HandHistoryTable rows={buildHandHistoryRows(handHistory, undefined, seatNames)} />
           </div>
         )}
+
+        {waitingReports}
 
         <button className={styles.btn} onClick={onPlayAgain}>
           Play Again

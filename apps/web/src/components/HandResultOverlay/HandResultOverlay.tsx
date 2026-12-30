@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import type { HandScore, Seat, Team } from "@rook/engine";
 import { SEAT_TEAM } from "@rook/engine";
 import { teamDisplay } from "@/utils/seatLabel";
@@ -12,6 +13,7 @@ type Props = {
   onContinue: () => void;
   handHistory?: HandScore[];
   seatNames?: Partial<Record<Seat, string>>;
+  waitingReports?: ReactNode;
 };
 
 export type HandResultOverlayViewProps = Props & {
@@ -19,13 +21,12 @@ export type HandResultOverlayViewProps = Props & {
   onTabChange: (tab: "result" | "history") => void;
 };
 
-/** Returns the Outcome cell content for a given team row. */
 function renderOutcomeCell(
   score: HandScore,
   team: Team,
   runningScores: Record<Team, number>,
   styles: Record<string, string>,
-): React.ReactNode {
+): ReactNode {
   const { shotMoon, moonShooterWentSet, nsDelta, ewDelta } = score;
   const bidderTeam: Team = SEAT_TEAM[score.bidder];
 
@@ -74,6 +75,7 @@ export function HandResultOverlayView({
   onContinue,
   handHistory,
   seatNames,
+  waitingReports,
   activeTab,
   onTabChange,
 }: HandResultOverlayViewProps) {
@@ -152,6 +154,8 @@ export function HandResultOverlayView({
             />
           </div>
         )}
+
+        {waitingReports}
 
         <button className={styles.btn} onClick={onContinue}>
           Next Hand

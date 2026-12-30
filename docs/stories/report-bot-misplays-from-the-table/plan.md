@@ -226,6 +226,16 @@ Limits tests can't cover:
   - Risk: Low. The player has to raise it again, which is unlikely, and no bid is placed for them.
 - Back leaves the app and ends the game when a player opens `/setup` from a bookmark and taps Start Game: pothole (low) (dropped)
   - Risk: Low. That player loses the game, which is highly unlikely because the installed app opens at the lobby.
+- No count shows, and unreadable reports can't be opened or deleted, when a player's only stored reports became unreadable after an app update: pothole (low)
+  - Risk: Low. Leftover entries stay on the phone unseen until another report is saved, which is unlikely because it needs a rules change while reports are waiting.
+- Keyboard focus stays behind the open list, and is lost after Delete or Close, when a player uses a keyboard: pothole (low) (dropped)
+  - Risk: Low. A keyboard player has to tab further to reach the list, with no report lost, and it's unlikely because the game is mostly played by touch.
+- Nothing seems to happen until the player scrolls when they tap Hand Log on the game over screen with the phone sideways: pothole (low) (dropped)
+  - Risk: Low. The player may think the button did nothing until they scroll, which is unlikely because the app asks for portrait.
+- The result heading is cut off and can't be scrolled to when a player finishes a hand or game on a very small phone held sideways: pothole (low) (dropped)
+  - Risk: Low. The player misses the heading but can still continue, which is unlikely because it needs a very small phone held sideways.
+- The online game over screen scrolls sideways when both players on a team have long names with no spaces: pothole (low) (dropped)
+  - Risk: Low. Part of a score box can sit out of view until the player scrolls, which is unlikely because it takes two long unbroken names on one team.
 
 ## Deferred findings
 
@@ -263,6 +273,8 @@ Limits tests can't cover:
   - Risk: Low. A change to those data types means editing several copies, and a wrong test result from that is unlikely.
 - Design violation: `apps/web/src/pages/OnlineLobbyPage.test.tsx:1` This file and the tests for `PlayerSeat`, `HandHistoryTable`, `CurrentTrick`, `BiddingOverlay`, `ScoreBar` and `GameTable` are over 300 lines. Fix touches: those 7 files and the new ones they split into. Size: medium. None of them covers misplay reports. (left)
   - Risk: Low. Tests there take longer to find, and a wrong result from that is unlikely.
+- Design violation: `apps/web/src/components/GameOverScreen/GameOverScreen.tsx` `GameOverScreenView` is about 64 lines. Fix touches: that file. Size: small. It's plain markup that reads top to bottom. (left)
+  - Risk: Low. The next person to edit it reads a slightly long component, and a mistake because of that is unlikely.
 
 ## Walkthrough Checklist
 

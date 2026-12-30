@@ -1,0 +1,11 @@
+.btn {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 0.9rem;
+  text-decoration: underline;
+  cursor: pointer;
+}

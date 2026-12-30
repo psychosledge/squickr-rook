@@ -5,7 +5,14 @@ import { sampleReport } from "@/store/misplayReport.fixtures";
 import { useMisplayReportStore } from "@/store/misplayReportStore";
 import { installWorkingStorage, restoreStorage } from "@/utils/storage.fixtures";
 import LobbyPage from "./LobbyPage";
-import { collectTree } from "@/utils/reactTree.fixtures";
+import { forgetState, startRender } from "@/utils/reactState.fixtures";
+import { collectRenderedTree } from "@/utils/reactTree.fixtures";
+
+vi.mock("react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("react")>();
+  const { useStateStub } = await import("@/utils/reactState.fixtures");
+  return { ...actual, useState: useStateStub, useEffect: () => {} };
+});
 
 vi.mock("react-router", () => ({
   useNavigate: () => vi.fn(),
@@ -31,7 +38,12 @@ function saveReports(count: number) {
   }
 }
 
-const lobbyLines = () => collectTree(LobbyPage()).strings;
+function renderLobby() {
+  startRender();
+  return collectRenderedTree(LobbyPage());
+}
+
+const lobbyLines = () => renderLobby().strings;
 const waitingLines = () => lobbyLines().filter((line) => /waiting/i.test(line));
 
 beforeEach(() => {
@@ -39,6 +51,7 @@ beforeEach(() => {
   installWorkingStorage();
   useMisplayReportStore.setState({ saved: [], unreadableIds: [] });
   useGameStore.getState().resetGame();
+  forgetState();
 });
 
 afterEach(() => {
@@ -93,5 +106,44 @@ describe("LobbyPage waiting reports", () => {
     expect(useMisplayReportStore.getState().unreadableIds).toEqual(["bad"]);
 
     expect(waitingLines()).toEqual(["1 misplay report waiting"]);
+  });
+
+  it("shows nothing when every stored report is unreadable", () => {
+    useMisplayReportStore.setState({ unreadableIds: ["bad"] });
+
+    expect(waitingLines()).toEqual([]);
+  });
+
+  function press(label: string) {
+    const button = renderLobby().elements.find(
+      (el) => el.type === "button" && (el.props as Record<string, unknown>).children === label,
+    );
+    expect(button, label).toBeDefined();
+    (button!.props as { onClick: () => void }).onClick();
+  }
+
+  const listIsOpen = () =>
+    renderLobby().elements.some((el) => (el.props as Record<string, unknown>)["aria-label"] === "Waiting reports");
+
+  it("opens and closes the list from the count, with the setting off", () => {
+    useGameStore.setState({ misplayReportsEnabled: false });
+    saveReports(1);
+    expect(listIsOpen()).toBe(false);
+
+    press("1 misplay report waiting");
+    expect(listIsOpen()).toBe(true);
+
+    press("Close");
+    expect(listIsOpen()).toBe(false);
+  });
+
+  it("holds Send for the hand still in play after the player leaves the table", () => {
+    loadGame(dealtState("N"), { gameId: "game", overlay: "bidding" });
+    saveReports(1);
+
+    press("1 misplay report waiting");
+
+    expect(lobbyLines()).toContain("Available when this hand ends");
+    expect(lobbyLines()).not.toContain("Send");
   });
 });

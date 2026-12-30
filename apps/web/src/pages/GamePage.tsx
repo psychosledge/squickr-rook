@@ -12,6 +12,8 @@ import AnnouncementBanner from "@/components/AnnouncementBanner/AnnouncementBann
 import HandHistoryModal from "@/components/HandHistoryModal/HandHistoryModal";
 import LastTrickOverlay from "@/components/LastTrickOverlay/LastTrickOverlay";
 import ReportMisplayOverlay from "@/components/ReportMisplayOverlay/ReportMisplayOverlay";
+import WaitingReportsButton from "@/components/WaitingReports/WaitingReportsButton";
+import WaitingReportsList from "@/components/WaitingReports/WaitingReportsList";
 import type { GameState } from "@rook/engine";
 import { flagScreenContent } from "@/utils/flagScreenContent";
 import { sortHand } from "@/utils/sortHand";
@@ -135,7 +137,10 @@ export function GameOverlayLayer({ gameState, showLastTrick, onCloseLastTrick, o
   const saveMisplayReport = useGameStore((s) => s.saveMisplayReport);
   const closeFlagScreen = useGameStore((s) => s.closeFlagScreen);
 
+  const [waitingListOpen, setWaitingListOpen] = useState(false);
+
   const seatNames = buildSeatNames(gameState.players);
+  const waitingReports = <WaitingReportsButton onOpen={() => setWaitingListOpen(true)} />;
   const flagButtonClass = historyModalOpen || overlay === "hand-result"
     ? `${styles.flagButton} ${styles.flagButtonCorner}`
     : styles.flagButton;
@@ -161,6 +166,7 @@ export function GameOverlayLayer({ gameState, showLastTrick, onCloseLastTrick, o
           onContinue={acknowledgeHandResult}
           handHistory={gameState.handHistory}
           seatNames={seatNames}
+          waitingReports={waitingReports}
         />
       )}
 
@@ -172,6 +178,7 @@ export function GameOverlayLayer({ gameState, showLastTrick, onCloseLastTrick, o
           onPlayAgain={onPlayAgain}
           handHistory={gameState.handHistory}
           seatNames={seatNames}
+          waitingReports={waitingReports}
         />
       )}
 
@@ -199,6 +206,8 @@ export function GameOverlayLayer({ gameState, showLastTrick, onCloseLastTrick, o
           onClose={closeFlagScreen}
         />
       )}
+
+      {waitingListOpen && <WaitingReportsList onClose={() => setWaitingListOpen(false)} />}
     </>
   );
 }

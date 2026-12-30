@@ -8,29 +8,43 @@ import {
   reduceEvents,
   validateCommand,
 } from "@rook/engine";
-import type { GameCommand, GameEvent, HandDecision, MisplayReport } from "@rook/engine";
+import type { GameCommand, GameEvent, HandDecision, HandLog, MisplayReport } from "@rook/engine";
 import { gameStarted, store } from "./gameStore.pause.fixtures";
 
 type CommandOf<T extends GameCommand["type"]> = Extract<GameCommand, { type: T }>;
 
 const isPlay = (d: HandDecision) => d.kind === "play";
+const isBotPlay = (d: HandDecision) => isPlay(d) && d.seat !== "N";
 
-/** A report on the first play by a bot, in a hand where everyone passed. */
-export function sampleReport(note?: string): MisplayReport {
+function playFirstHand(choose: (legal: GameCommand[]) => GameCommand, done: (hand: HandLog) => boolean): HandLog {
   const events: GameEvent[] = [gameStarted("N")];
   let state = reduceEvents(events);
-  let flagged: HandDecision | undefined;
-  while (flagged === undefined) {
-    const command = legalCommands(state, state.activePlayer!)[0]!;
+  let hand = handLogFromEvents(events, 0)!;
+  while (!done(hand)) {
+    const command = choose(legalCommands(state, state.activePlayer!));
     const result = validateCommand(state, command, state.rules);
     if (!result.ok) throw new Error(result.error);
     state = result.events.reduce(applyEvent, state);
     events.push(...result.events);
-    flagged = handLogFromEvents(events, 0)!.decisions.find((d) => isPlay(d) && d.seat !== "N");
+    hand = handLogFromEvents(events, 0)!;
   }
+  return hand;
+}
+
+/** A complete hand after the longest auction the rules allow. */
+export function longestHand(): HandLog {
+  return playFirstHand(
+    (legal) => legal.find((c) => c.type === "PlaceBid") ?? legal[0]!,
+    ({ decisions }) => decisions.filter(isPlay).length === 40,
+  );
+}
+
+/** A report on the first play by a bot, in a hand where everyone passed. */
+export function sampleReport(note?: string): MisplayReport {
+  const hand = playFirstHand((legal) => legal[0]!, ({ decisions }) => decisions.some(isBotPlay));
   const created = createMisplayReport({
-    hand: handLogFromEvents(events, 0)!,
-    flagged,
+    hand,
+    flagged: hand.decisions.find(isBotPlay)!,
     appVersion: "1.10.0",
     ...(note === undefined ? {} : { note }),
   });

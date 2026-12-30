@@ -15,6 +15,7 @@
   padding: 24px;
   min-width: 280px;
   max-height: 100dvh;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
