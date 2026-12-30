@@ -42,19 +42,19 @@ Everything else: out
 ### Slice 2: Flag button pauses and resumes the offline table
 
 **Scope:** The setting, the flag button, and a screen that pauses the game until closed. The screen only offers Cancel.
-**Status:** not started
-**Commit:** —
+**Status:** ✅ done
+**Commit:** 7be56b8
 
-- [ ] "Report bot misplays" is on Game Setup, off by default, and remembered after the app is closed and reopened.
-- [ ] With the setting on, the flag button shows throughout an offline game and can be tapped during bidding, nest, trump and hand result screens. With it off, it never shows.
-- [ ] The button never shows in online games or on the game over screen.
-- [ ] While the flag screen is open, no bot acts, no trick clears, and the player can't act, however long it stays open.
-- [ ] Cancel resumes with no event lost or repeated from each of these: a bot about to act, a trick completed by a bot, a trick completed by the player, the tenth trick, and the player's own turn.
-- [ ] Opening the screen keeps the player's selected discards.
-- [ ] Repeated taps open one screen and leave one pending bot turn after Cancel.
-- [ ] The phone's back gesture leaves the table as it does today, closes the flag screen, and never leaves the game stuck.
-- [ ] A new game never begins paused.
-- [ ] With the setting off, offline play is unchanged, and `pnpm -r test` passes.
+- [x] "Report bot misplays" is on Game Setup, off by default, and remembered after the app is closed and reopened.
+- [x] With the setting on, the flag button shows throughout an offline game and can be tapped during bidding, nest, trump and hand result screens. With it off, it never shows.
+- [x] The button never shows in online games or on the game over screen.
+- [x] While the flag screen is open, no bot acts, no trick clears, and the player can't act, however long it stays open.
+- [x] Cancel resumes with no event lost or repeated from each of these: a bot about to act, a trick completed by a bot, a trick completed by the player, the tenth trick, and the player's own turn.
+- [x] Opening the screen keeps the player's selected discards.
+- [x] Repeated taps open one screen and leave one pending bot turn after Cancel.
+- [x] The phone's back gesture leaves the table as it does today, closes the flag screen, and never leaves the game stuck.
+- [x] A new game never begins paused.
+- [x] With the setting off, offline play is unchanged, and `pnpm -r test` passes.
 
 **Files:** `apps/web/src/store/gameStore.ts`, `gameStore.types.ts`, `gameStore.pause.test.ts` (new), `apps/web/src/pages/GamePage.tsx`, `SetupPage.tsx` and test, `apps/web/src/components/ReportMisplayOverlay/` (new), `HandResultOverlay.tsx`
 **Needs Architect:** yes. Two kinds of pending timer have to pause, and where the pause lives decides what survives leaving the table.
