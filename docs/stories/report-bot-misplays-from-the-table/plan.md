@@ -141,22 +141,22 @@ Everything else: out
 ### Slice 5: Send, mark as sent, or delete waiting reports
 
 **Scope:** The offline hand result and game over screens and the lobby open the waiting list, where each report can be sent, marked as sent, or deleted.
-**Status:** not started
-**Commit:** —
+**Status:** ✅ done
+**Commit:** 2ed9aee
 
-- [ ] All three screens show the waiting count and open the list, or show nothing when none are waiting.
-- [ ] Waiting reports still show when the setting is off. Online screens never show them.
-- [ ] Each report shows its flagged decision, note and saved time.
-- [ ] Send opens a new issue in `psychosledge/squickr-rook`, titled "Bot misplay:" plus the flagged decision, with the note, the decision and the report text in the body.
-- [ ] The body taken from the generated link rebuilds to the original position, whatever characters the note holds.
-- [ ] The link stays under 8,000 characters for a complete hand, a long auction and a full-length note. If one ever exceeds it, Send is blocked with a message and nothing is cut.
-- [ ] The list says submitted reports and notes are public.
-- [ ] Sending opens github.com in the browser, needs no GitHub app, and leaves the app and game where they were.
-- [ ] A sent report stays until the player marks it as sent, and it can be sent again.
-- [ ] A report from a hand still being played can't be sent from the lobby until that hand ends, or the app has been closed.
-- [ ] Mark as sent and Delete each ask for confirmation, then remove only that report for good.
-- [ ] If the phone refuses the change, the report stays and the player is told.
-- [ ] `pnpm -r test` passes.
+- [x] All three screens show the waiting count and open the list, or show nothing when none are waiting.
+- [x] Waiting reports still show when the setting is off. Online screens never show them.
+- [x] Each report shows its flagged decision, note and saved time.
+- [x] Send opens a new issue in `psychosledge/squickr-rook`, titled "Bot misplay:" plus the flagged decision, with the note, the decision and the report text in the body.
+- [x] The body taken from the generated link rebuilds to the original position, whatever characters the note holds.
+- [x] The link stays under 8,000 characters for a complete hand, a long auction and a full-length note. If one ever exceeds it, Send is blocked with a message and nothing is cut.
+- [x] The list says submitted reports and notes are public.
+- [x] Sending opens github.com in the browser, needs no GitHub app, and leaves the app and game where they were.
+- [x] A sent report stays until the player marks it as sent, and it can be sent again.
+- [x] A report from a hand still being played can't be sent from the lobby until that hand ends, or the app has been closed.
+- [x] Mark as sent and Delete each ask for confirmation, then remove only that report for good.
+- [x] If the phone refuses the change, the report stays and the player is told.
+- [x] `pnpm -r test` passes.
 
 **Files:** `apps/web/src/components/WaitingReports/` (new), `apps/web/src/utils/misplayIssueUrl.ts` (new) and test, `misplayReportStore.ts`, `LobbyPage.tsx`, `GamePage.tsx`, `HandResultOverlay.tsx`, `GameOverScreen.tsx` and tests
 **Needs Architect:** no.
