@@ -7,7 +7,7 @@ Four-player Rook card game PWA with offline bot play and online rooms. Deployed 
 ### Feature / design work
 
 ```
-/story → [explicit approval] → /plan → [explicit approval] → /slice (repeat) → /code-review → /ship
+/story → [explicit approval] → /plan → [explicit approval] → /slice (repeat) → /code-review → /release
 ```
 
 `/brainstorm` comes first when the design is still open.
@@ -17,7 +17,7 @@ Four-player Rook card game PWA with offline bot play and online rooms. Deployed 
 Bugs are stories. They skip `/story` unless the fix needs product framing:
 
 ```
-/plan → [explicit approval] → /slice (repeat) → /code-review → /ship
+/plan → [explicit approval] → /slice (repeat) → /code-review → /release
 ```
 
 Each bug slice starts with a failing regression test.
@@ -28,7 +28,7 @@ Each bug slice starts with a failing regression test.
 - `/plan`: decompose an approved story into thin vertical slices with acceptance criteria and a walkthrough checklist
 - `/slice`: execute one slice: architect check, coder (TDD), verifier, human approval gate before commit
 - `/code-review`: verify correctness, walk through changes with the human, handle fixes, and commit
-- `/ship`: run all tests, bump versions, update the changelog, build, commit, tag, push, and deploy the server if it changed
+- `/release`: run all tests, bump versions, update the changelog, build, commit, tag, push, and deploy the server if it changed
 - `/analyze-game`: critique a trick or bidding step from a `/replay` game
 
 > **Approval gates are non-negotiable.** Every phase transition requires explicit human approval.
@@ -38,7 +38,7 @@ Each bug slice starts with a failing regression test.
 - Model: trunk-based
 - Trunk: master
 - Feature branches: no
-- Release: skill ship
+- Release: skill release
 - CI runs build and tests on every push and PR to `master`. Pushing a `v*` tag deploys the web app; the tag must match the root `package.json` version.
 
 ## PR Platform

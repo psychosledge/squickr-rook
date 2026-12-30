@@ -3,7 +3,7 @@
 **Last Updated:** 2026-11-21
 **Current Platform:** GitHub Pages (web), Cloudflare Workers (online room server)
 **Domain:** rook.squickr.com
-**Status:** ✅ Live. Releases ship via `/ship`; the server deploys with `pnpm server:ship`.
+**Status:** ✅ Live. Releases ship via `/release`; the server deploys with `pnpm server:ship`.
 
 ---
 
@@ -149,7 +149,7 @@ git push origin v0.1.1
 pnpm server:ship
 ```
 
-This runs `wrangler deploy` for the `squickr-rook` Worker and needs a prior `wrangler login` on the machine. `/ship` Step 7 offers it when `packages/server/` or `packages/engine/src/` changed since the last release. A redeploy drops every open room, so deploy when no one is playing.
+This runs `wrangler deploy` for the `squickr-rook` Worker and needs a prior `wrangler login` on the machine. `/release` Step 7 offers it when `packages/server/` or `packages/engine/src/` changed since the last release. A redeploy drops every open room, so deploy when no one is playing.
 
 The Worker serves `squickr-rook.rook-server.workers.dev`. Production web builds read that hostname from `VITE_PARTYKIT_HOST` in `apps/web/.env.production` and connect to `wss://squickr-rook.rook-server.workers.dev/parties/room-server/<code>`. If the hostname changes, update that file and ship a web release.
 
