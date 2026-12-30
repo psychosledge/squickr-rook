@@ -4,6 +4,20 @@ All notable changes to Squickr Rook are documented here.
 
 ---
 
+## [v1.10.0] — 2026-12-30
+
+### New Features
+- **Report bot misplays** — turn on "Report bot misplays" in Game Setup, and a 🚩 button appears during offline games. Tap it to pause the table, pick a bot's bid, trump choice or play, and add a note if you like. The report is saved on your phone with the exact position.
+- **Send reports when you're ready** — saved reports wait on the hand result, game over and lobby screens. Send opens a filled-in GitHub issue, and you can mark reports as sent or delete them. Submitted reports and notes are public, and submitting needs a GitHub account.
+
+### Improvements
+- **Leave a game and come back** — going back from an offline game opens the lobby, and Continue returns you to the same game. The game is kept until you start a new one or close the app.
+
+### Bug Fixes
+- **Buttons cut off on short screens** — the hand result and game over screens now scroll when they don't fit, so Next Hand and Play Again can always be reached, offline and online.
+
+---
+
 ## [v1.9.2] — 2026-11-21
 
 ### Bug Fixes
