@@ -233,6 +233,18 @@ Limits tests can't cover:
   - Risk: Low. Tests there take longer to find, and a wrong result from that is unlikely.
 - Design violation: `apps/web/src/devCheat.ts:16` `dealMoonHand` is 67 lines. Fix touches: that file. Size: small. It's a dev-only tool. (left)
   - Risk: Low. Players never run it, and a mistake from its length is unlikely.
+- Design violation: `apps/web/src/store/gameStore.events.ts` The dev annotation for the player's own cards in `_applyEvents` is built and reported, but `GameLogger` discards it. Fix touches: `gameStore.events.ts`, `gameStore.devLogging.test.ts`, `devLog.ts`, this plan. Size: small. Removing it would drop part of a confirmed test. (left)
+  - Risk: Low. Someone may spend time maintaining code nothing reads, which is fairly likely but affects only developers.
+- Design violation: `apps/web/src/store/gameStore.turns.ts` `_dispatchBotTurn` and `humanPlayCard` in `gameStore.actions.ts` duplicate the trick splitting. Fix touches: both files. Size: small. The two clear different fields. (left)
+  - Risk: Low. A later change could reach only one copy, which is unlikely because the pause tests cover both.
+- Design violation: `apps/web/src/store/gameStore.events.ts` `buildAnnouncementFromEvent` also exists in `onlineGameStore.ts`. Fix touches: both files and one shared helper. Size: small. The two name players differently, so sharing about ten lines needs an extra parameter. (left)
+  - Risk: Low. Offline and online wording could drift apart after a one-sided edit, which is unlikely.
+- Design violation: `apps/web/src/store/gameStore.annotations.ts` `buildAnnotation` is over 100 lines. Fix touches: that file. Size: small. It reads phase by phase, and backlog #6 will rework part of it. (left)
+  - Risk: Low. The next edit takes slightly longer to place, and a mistake from that is unlikely.
+- Design violation: `apps/web/src/store/gameStore.events.ts` `_applyEvents` is 62 lines. Fix touches: that file. Size: small. The ADR moves it whole. (left)
+  - Risk: Low. Someone could misplace a logger call while editing it, which is unlikely with the dev logging tests.
+- Design violation: `apps/web/src/store/gameStore.actions.ts` The four store-building functions pass 50 lines because they list their actions. Fix touches: none. Size: small. Splitting them gains nothing. (left)
+  - Risk: Low. A mistake caused by their length is highly unlikely.
 
 ## Walkthrough Checklist
 
@@ -664,3 +676,166 @@ onSetMisplayReportsEnabled: (enabled: boolean) => void;
 - `apps/web/src/components/ReportMisplayOverlay/ReportMisplayOverlay.test.tsx` (new).
 - `apps/web/src/pages/SetupPage.test.tsx`: add the two new props to the existing fixtures.
 - `apps/web/src/pages/SetupPage.hooks.test.tsx` (new): the checkbox reads and updates the store.
+
+## ADR: Offline store module boundaries
+
+Added: slice 2.1 of report-bot-misplays-from-the-table, 2026-12-30
+
+### Context
+`gameStore.ts` holds scheduling, pausing, player actions, event handling, dev annotations and setup in one 666-line file. It has no module-level mutable state. The waiting timer's id, `botTimeoutId`, is a store field that `devCheat.ts` reads and clears and that the store tests set directly.
+
+### Decision 1: Who owns the timer
+
+| Option | Summary | Key cost |
+|---|---|---|
+| A: The id stays in the store, and the turns module alone starts and stops it | `gameStore.turns.ts` holds every `setTimeout` and `clearTimeout` in the store | Any code can still write the field through `setState` |
+| B: The id becomes a private variable in the turns module | Nothing else can touch it | Removes a state field, breaks tests that set it, and lets a timer outlive a test's state reset |
+| C: Greenfield, a turn runner outside the store | The runner owns its timer and pending step, and the store holds only table data | Removes `botTimeoutId`, `pendingStep` and the scheduling actions from the store |
+
+### ✅ Recommendation: Option A, the store field with one module in charge
+C is the cleaner model. It is ruled out by this slice's criteria: the store keeps the same state and actions, and existing tests change only in import paths. A would be wrong if two timers ever had to wait at once.
+
+- `startGame` and `resetGame` stop the timer through a small helper exported by the turns module. `openFlagScreen` uses it too.
+- `devCheat.ts` keeps clearing the timer itself.
+- No new module holds mutable state at module level.
+
+### Decision 2: How the modules share the store
+
+| Option | Summary | Key cost |
+|---|---|---|
+| A: Zustand slices | Each module exports a `StateCreator` that returns its share of the actions. `gameStore.ts` spreads them into one `create` call | If two slices define the same action, the later one wins silently |
+| B: Hand-written factories taking `set` and `get` | The same shape with our own parameter types | Restates types Zustand already provides |
+| C: Modules import `useGameStore` | No parameters to pass | A circular runtime import, and page tests that mock `gameStore.ts` would affect the modules |
+
+### ✅ Recommendation: Option A, Zustand slices
+It is the library's own pattern and infers every action's types. Each slice's return type lists its actions by name, so the compiler catches a missing or extra one. It would be wrong if a module needed the store before `create` finished.
+
+- Slices call each other only through `get()`, as the actions do today.
+- Imports run one way: `gameStore.ts` imports the slices, and no slice imports `gameStore.ts`.
+
+### Decision 3: Where the remaining pieces go
+
+| Option | Summary | Key cost |
+|---|---|---|
+| A: Two more modules, for events and dev annotations | `gameStore.ts` keeps setup, start, reset and simple setters | Five files in place of one |
+| B: Only the two modules the criteria name | Everything else stays in `gameStore.ts` | About 400 lines stay there, and `HUMAN_SEAT` and the bid log helper, which both modules need, would create a circular import |
+| C: One shared helpers module | Three new files | Groups event handling with dev annotations, which change for different reasons |
+
+### ✅ Recommendation: Option A, events and annotations get their own modules
+Both named modules need `HUMAN_SEAT` and the bid log helper, so those have to live below them. It would be wrong if the annotations were about to be removed.
+
+- `openFlagScreen` and `closeFlagScreen` go with the turns, because they stop and restart the timer.
+- `acknowledgeHandResult` goes with the player actions, because the player triggers it and it has the pause guard.
+- `freshTable` stays exported from `gameStore.ts`, so `devCheat.ts` doesn't change.
+
+### What the move could change by accident
+
+| Behavior today | How it could break | Caught by |
+|---|---|---|
+| `startGame` and `resetGame` stop a waiting timer before clearing the table | Clearing the table first loses the id, and the old bot turn still fires | First required test below |
+| `startGame` applies `GameStarted` before scheduling, so the dev log gets the first hand | Reordered calls | `gameStore.devCallbacks.test.ts` |
+| Dev callbacks run inside the `set` update in `_applyEvents` and are read from that update's state | Reading them through `get()`, or calling them after the update | Second required test below, and review |
+| `openFlagScreen` keeps `pendingStep`. Every other place that clears `botTimeoutId` clears both | One shared "clear timer" step that resets both fields | `gameStore.pause.test.ts` |
+| `closeFlagScreen` clears `flagScreenOpen` before restarting the step | Reordered calls | Review. Both happen in one synchronous call |
+| `_dispatchBotTurn` clears the timer fields after applying events, and `humanPlayCard` doesn't | Merging their similar trick-splitting code | Review. The slice leaves both copies as they are |
+| A bot's command is chosen before its annotation is built, and the annotation is built with no logger attached | Reordering or skipping it changes the sequence of `Math.random` calls | Review |
+| `../devLog` is imported only for types | A runtime import creates a cycle and ships the dev logger to players | A search of the production build for `rookLog` finds nothing |
+| The misplay setting is read once, when `gameStore.ts` loads | Reading it in another module or on each new game | `misplayReportSetting.test.ts` |
+| Actions are created once, so `closeFlagScreen` never changes | `GamePage`'s cleanup effect depends on it, and a new function would close the flag screen | `GamePage.test.tsx` |
+
+### Consequences
+- Slice 3's game identifier is set in `startGame`, which stays in `gameStore.ts`.
+- Slice 4.1's fresh start relies on `startGame` stopping the old timer.
+- Function bodies move unchanged with two exceptions, both in the dev annotations. The known annotation issue in backlog #6 moves as it is.
+  - `leadOrFollow` for the player's own cards is corrected. A lead is the play that leaves one card in `currentTrick`.
+  - The played-trump count and its threshold of 9, written out for both bot and human plays, become one helper, `isTrumpPulled`.
+- `_applyEvents` is 62 lines after both changes.
+
+### Required tests
+
+| Requirement | Relied on by | Enforcing test |
+|---|---|---|
+| Starting or resetting a game cancels a bot turn still waiting from the old one | `SetupPage`'s Start Game, which Slice 4.1 makes reachable during a game, and `GamePage`'s Play Again | With an unpaused bot turn waiting, `startGame` leaves one timer and the new game's first bot acts once. `resetGame` leaves no timer. Existing tests pause first, so they miss this |
+| The dev logger hears about finished hands, forced bids, human plays and bot decisions | `GameLogger` in `devLog.ts`, which builds each hand's entry from them | Each callback fires once with the expected contents. A finished hand arrives with its score already in the history. No existing test covers these four |
+
+## Slice 2.1 interface spec
+
+### Modules
+
+All in `apps/web/src/store/`. `gameStore.types.ts` doesn't change.
+
+| File | Exports | Imports at runtime |
+|---|---|---|
+| `gameStore.annotations.ts` (new) | `buildAnnotation`, `bidLogFields`, `isTrumpPulled` | `@rook/engine` |
+| `gameStore.events.ts` (new) | `HUMAN_SEAT`, `createEventActions` | `@rook/engine`, `@/utils/seatLabel`, annotations |
+| `gameStore.turns.ts` (new) | `stopWaitingTimer`, `createTurnActions` | `@rook/engine`, events, annotations |
+| `gameStore.actions.ts` (new) | `createPlayerActions` | `@rook/engine`, events, annotations |
+| `gameStore.ts` | `useGameStore`, `freshTable` | `zustand`, `@rook/engine`, `@/utils/misplayReportSetting`, events, turns, actions |
+
+Types from `../devLog` and `./gameStore.types` use `import type`.
+
+### Signatures
+
+```ts
+// gameStore.annotations.ts
+export function buildAnnotation(
+  state: GameState,
+  seat: Seat,
+  profile: BotProfile,
+  command: GameCommand,
+): BotDecisionAnnotation | null;
+export function bidLogFields(command: GameCommand): Pick<BidEvent, "action" | "amount">;
+export function isTrumpPulled(state: GameState): boolean;
+
+// gameStore.events.ts
+export const HUMAN_SEAT: Seat;
+type EventActions = Pick<AppActions, "_applyEvents">;
+export const createEventActions: StateCreator<AppStore, [], [], EventActions>;
+
+// gameStore.turns.ts
+export function stopWaitingTimer(timerId: AppState["botTimeoutId"]): void; // does nothing for null
+type TurnActions = Pick<
+  AppActions,
+  "_scheduleNextTurn" | "_startPendingStep" | "_dispatchBotTurn" | "openFlagScreen" | "closeFlagScreen"
+>;
+export const createTurnActions: StateCreator<AppStore, [], [], TurnActions>;
+
+// gameStore.actions.ts
+type PlayerActions = Pick<
+  AppActions,
+  | "humanPlayCard" | "humanPlaceBid" | "humanPassBid" | "humanShootMoon" | "_submitHumanBid"
+  | "toggleDiscard" | "confirmDiscards" | "humanSelectTrump" | "acknowledgeHandResult"
+>;
+export const createPlayerActions: StateCreator<AppStore, [], [], PlayerActions>;
+```
+
+### What moves where
+
+| Today in `gameStore.ts` | Goes to |
+|---|---|
+| `partnerOf`, `_inferReasoning` | `gameStore.annotations.ts`, private |
+| `_buildAnnotation`, `_bidLogFields` | `gameStore.annotations.ts`, exported without the underscore |
+| `HUMAN_SEAT` | `gameStore.events.ts`, exported |
+| `buildAnnouncementFromEvent` | `gameStore.events.ts`, private |
+| `_applyEvents` | `gameStore.events.ts` |
+| `_botChooseCommandWithLog` | `gameStore.turns.ts`, private |
+| `_scheduleNextTurn`, `_startPendingStep`, `_dispatchBotTurn`, `openFlagScreen`, `closeFlagScreen` | `gameStore.turns.ts` |
+| `humanPlayCard`, `humanPlaceBid`, `humanPassBid`, `humanShootMoon`, `_submitHumanBid`, `toggleDiscard`, `confirmDiscards`, `humanSelectTrump`, `acknowledgeHandResult` | `gameStore.actions.ts` |
+| `freshTable`, the initial state, `startGame`, `resetGame` | Stay |
+| `setAllBotDifficulty`, `setBotDifficultySeat`, `setMisplayReportsEnabled`, `clearAnnouncement`, `openHistoryModal`, `closeHistoryModal`, `_setLoggerCallbacks` | Stay |
+
+- `gameStore.ts` passes `set`, `get` and the store to each slice and spreads the results into the object given to `create<AppStore>`.
+- Function bodies move word for word, apart from these edits:
+  - `_buildAnnotation` and `_bidLogFields` drop their underscores.
+  - `stopWaitingTimer` replaces the null check and `clearTimeout` in `startGame`, `resetGame` and `openFlagScreen`.
+  - `_applyEvents` sets the player's `leadOrFollow` to a lead when `currentTrick` holds one card after the play.
+  - `isTrumpPulled` replaces the played-trump count in `_applyEvents` and `buildAnnotation`. Bot plays pass the state before the card is applied, and human plays pass the state after.
+- `useGameStore.ts`, `devLog.ts`, `devCheat.ts` and the pages don't change.
+- `docs/backlog.md` #6 names `gameStore.ts` as the annotation's file. Its path becomes `gameStore.annotations.ts`.
+
+### Test files
+
+- No existing test file changes, import paths included.
+- `apps/web/src/store/gameStore.turns.test.ts` (new) covers a waiting bot turn being canceled by `startGame` and `resetGame`, using `gameStore.pause.fixtures.ts`.
+- `apps/web/src/store/gameStore.devLogging.test.ts` (new) covers the dev logger callbacks for finished hands, forced bids, human plays and bot decisions.
+- Both pass against the unsplit store, except the tests for the corrected `leadOrFollow`, which fail there. Each file is shown to fail when the behavior it covers is removed.
