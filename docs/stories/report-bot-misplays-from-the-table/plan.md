@@ -60,6 +60,21 @@ Everything else: out
 **Needs Architect:** yes. Two kinds of pending timer have to pause, and where the pause lives decides what survives leaving the table.
 **Interface contract:** opening the flag screen pauses, and closing it for any reason resumes.
 
+### Slice 2.1: Split the offline store into modules
+
+**Scope:** `gameStore.ts` is split so turn scheduling and pausing live in one module and player actions in another. Nothing changes for players.
+**Status:** not started
+**Commit:** —
+
+- [ ] Turn scheduling and pausing are in one module, player actions in another, and `gameStore.ts` puts them together.
+- [ ] `useGameStore` has the same state and actions as before.
+- [ ] Existing store tests pass with no change beyond import paths.
+- [ ] `pnpm -r test` passes.
+
+**Files:** `apps/web/src/store/gameStore.ts` and new store modules
+**Needs Architect:** yes. It decides which module owns the timers and how the modules share the store.
+**Interface contract:** `useGameStore` is unchanged for every caller.
+
 ### Slice 3: Pick a bot's play and save the report
 
 **Scope:** The flag screen lists bot plays, takes a note, and saves on the phone. The lobby shows the waiting count. No bids, trump choices or sending.
@@ -104,6 +119,23 @@ Everything else: out
 - [ ] `pnpm -r test` passes.
 
 **Files:** `ReportMisplayOverlay/`, `gameStore.ts`, `GamePage.tsx`, `HandResultOverlay.tsx` and tests
+**Needs Architect:** no.
+
+### Slice 4.1: Leave an offline game and continue it from the lobby
+
+**Scope:** Back from the offline table goes to the lobby, which offers Continue while a game is in progress. New Game always starts fresh.
+**Status:** not started
+**Commit:** —
+
+- [ ] One back press from the offline table opens the lobby.
+- [ ] The lobby shows Continue only while an offline game is in progress. It doesn't show once that game is over.
+- [ ] Continue returns to the same game, with nothing lost or repeated.
+- [ ] New Game opens Game Setup even with a game in progress. The old game is kept until Start Game is tapped, so backing out loses nothing.
+- [ ] Start Game replaces the old game, and none of its bot turns carry over.
+- [ ] Going back with the flag screen open closes it, and the game isn't paused on return.
+- [ ] `pnpm -r test` passes.
+
+**Files:** `apps/web/src/pages/SetupPage.tsx`, `LobbyPage.tsx` and tests
 **Needs Architect:** no.
 
 ### Slice 5: Send, mark as sent, or delete waiting reports
@@ -178,6 +210,30 @@ Limits tests can't cover:
 - Sending puts the app in the background. If the phone then closes it, the game is lost, as with any reload today.
 - Whether the phone's browser keeps the report filled in through a GitHub sign-in is unconfirmed. The walkthrough checks it.
 
+## Potholes
+
+- The chosen bid can change behind the flag screen when a player with a keyboard tabs past Cancel to the bid stepper: pothole (low) (dropped)
+  - Risk: Low. The player may see a different bid amount after Cancel, but no bid is placed. It needs a keyboard and deliberate tabbing, so it's unlikely.
+
+## Deferred findings
+
+- Design violation: `apps/web/src/pages/SetupPage.tsx:54` `SetupView` is 80 lines. Fix touches: `SetupPage.tsx`. Size: small. It's simple markup that reads top to bottom. (left)
+  - Risk: Low. The next person to edit it reads a slightly long component, and a mistake because of that is unlikely.
+- Design violation: `apps/web/src/pages/OnlineGamePage.test.tsx:1` The file is over 650 lines. Fix touches: that file. Size: small. Splitting out the handler tests removes only about 100 lines. (left)
+  - Risk: Low. Tests there take longer to find, and a wrong result from that is unlikely.
+- Design violation: `apps/web/src/pages/SetupPage.test.tsx:1` The file is over 360 lines. Fix touches: that file. Size: small. Its sections are clearly marked. (left)
+  - Risk: Low. Tests there take slightly longer to find, and a wrong result from that is unlikely.
+- Design violation: `apps/web/src/pages/GamePage.tsx:21` The page is about 90 lines and `GameOverlayLayer` about 70. Fix touches: `GamePage.tsx` and one new component. Size: small. The useful split is already made. (left)
+  - Risk: Low. The next person editing it reads a slightly long component, and a mistake from that is unlikely.
+- Design violation: `apps/web/src/pages/OnlineGamePage.tsx:221` The component is about 138 lines. Fix touches: that file. Size: medium. This story doesn't work on online play. (left)
+  - Risk: Low. Online changes take a little longer to follow, and a mistake from that is unlikely.
+- Design violation: `apps/web/src/components/HandResultOverlay/HandResultOverlay.tsx:71` The view is over 90 lines. Fix touches: that file. Size: small. It reads top to bottom. (left)
+  - Risk: Low. A mistake from its length is unlikely.
+- Design violation: `apps/web/src/components/HandResultOverlay/HandResultOverlay.test.tsx:1` The file is over 570 lines. Fix touches: that file. Size: small. (left)
+  - Risk: Low. Tests there take longer to find, and a wrong result from that is unlikely.
+- Design violation: `apps/web/src/devCheat.ts:16` `dealMoonHand` is 67 lines. Fix touches: that file. Size: small. It's a dev-only tool. (left)
+  - Risk: Low. Players never run it, and a mistake from its length is unlikely.
+
 ## Walkthrough Checklist
 
 Do this after all slices, on your phone for the GitHub steps.
@@ -187,6 +243,8 @@ Do this after all slices, on your phone for the GitHub steps.
 - [ ] Start an all-Expert game. The button can be tapped during bidding, nest, trump and card play.
 - [ ] Tap it while a bot is about to play, wait ten seconds, and cancel. Nothing moved, and the bot plays once.
 - [ ] Tap it just after a trick's fourth card lands, then cancel. The trick clears once and the right player leads.
+- [ ] Open the flag screen and use the phone's back gesture. The screen closes and the game carries on.
+- [ ] Go back from the table to the lobby, then tap Continue. The same game carries on.
 - [ ] Flag a play from the current trick with a note, and one from the previous trick without.
 - [ ] During a hand, check that the flag screen never shows a bot's unplayed cards, the nest or a bot's discards.
 - [ ] Flag a bot's bid, pass and trump choice.
@@ -421,3 +479,188 @@ Decisions after the flagged one aren't printed. They remain in the issue text.
 Failure exits 1, with a message on stderr and nothing on stdout from the script. The cases are a missing argument, an unreadable file, no report found, more than one report, an unsupported version, a cut-off report (no complete `Check` line), an altered report (checksum mismatch), and a hand that doesn't replay (the message names the step).
 
 The round-trip test needs its own multi-hand loop, because `simulateGame` stops after one hand.
+
+## ADR: Offline table pause and the remembered report setting
+
+Added: slice 2 of report-bot-misplays-from-the-table, 2026-12-29
+
+### Context
+The offline store waits on one timer at a time, `botTimeoutId`, for two purposes: a bot's turn, and clearing a completed trick. The trick's remaining events exist only inside the timer's callback, so stopping that timer today would lose the trick. Timers belong to the store and keep running when `GamePage` unmounts.
+
+### Decision 1: Where the pause lives and who owns the timers
+
+| Option | Summary | Key cost |
+|---|---|---|
+| A: Store owns the pause and the pending step | The store records what it is waiting to do. Opening clears the timer and keeps the step, closing starts it again | Three timer sites move to one helper, and one more state field must stay in step with the timer |
+| B: Table page owns the pause | `GamePage` holds the open flag, and an effect tells the store to stop and start | Two owners. The store still needs the pending step, and there is a gap between the tap and the effect |
+| C: Timers keep firing and check a flag | A callback that finds the game paused parks itself | The parked work needs the same pending step, and closing has to add a fresh delay |
+| D: Greenfield, derive the step from the game state | Four cards on the table means a trick to clear, otherwise a bot's turn. Nothing is recorded | The engine emits `TrickCompleted` and scoring events only with the fourth card, so it needs a new way to produce them, shared with online rooms |
+
+### ✅ Recommendation: Option A, the store owns both
+D is the cleaner model. It is ruled out here because it changes the engine's command contract for a web-only pause. A would be wrong if a second timer could run beside the first, or if code outside the store scheduled turns. `devCheat.ts` is the only outside caller, and it clears the pause and the pending step along with the timer.
+
+- **Pending step:** either a bot's turn, or a trick clear holding its remaining events. While the game runs, a step is recorded exactly when a timer is waiting.
+- **One helper starts every timer.** It uses today's delays: `botDelayMs` for a trick clear and for bot turns in bidding and playing, and 0 for a bot's nest, discard and trump turns.
+- **In-flight bot work:** there is none. `botChooseCommand` is synchronous, so a tap lands before or after a whole bot turn. A cleared timer never fires.
+- **Player actions:** every game action a player can take returns early while the flag screen is open. Covering the table stops taps, and the store guard also stops keyboard input.
+- **`humanPlayCard`** uses a waiting timer to reject cards while a full trick is on the table. During a pause no timer waits, so the pause guard runs first. Closing starts the timer in the same call that ends the pause.
+- **The flag screen has its own field.** `overlay` keeps its value, so the bidding, nest, trump or result screen stays mounted underneath with its state.
+
+### Decision 2: How closing for any reason resumes
+
+| Option | Summary | Key cost |
+|---|---|---|
+| A: Page effect keyed on the history entry | `GamePage` closes the flag screen when the location key changes and when it unmounts | Depends on the router giving each history entry its own key |
+| B: Close on unmount only | One cleanup with no dependencies | Leaves the game paused after the first back gesture |
+| C: The flag screen closes itself on unmount | The cleanup lives in the overlay | StrictMode runs the cleanup as soon as the screen mounts, so it closes itself in development |
+| D: Opening adds a history entry | Back closes the screen and stays on the table | Changes what back does, against the approved criterion |
+
+### ✅ Recommendation: Option A, keyed on the history entry
+Start Game adds `/game` to the history twice: `SetupPage`'s redirect effect navigates, and so does `handleStart`. Measured in headless Chrome on the development and production builds, the first back gesture moves between those two entries and `GamePage` stays mounted. The next one mounts `SetupPage`, which redirects to the table. A would be wrong if a location change happened while the screen was open for a reason other than navigation. Nothing on the table does that.
+
+- Closing when the screen is already closed does nothing. StrictMode's extra cleanup on mount is therefore harmless.
+- Closing on the way out restarts the pending step with its full delay, and the game plays on while the player is away, as it does today.
+- `startGame` and `resetGame` clear the pause and the pending step, so a new game never begins paused.
+
+### Resume cases
+
+| Paused at | Recorded step | After Cancel |
+|---|---|---|
+| A bot about to act | Bot turn. Nothing has been chosen yet | The full delay for that phase, then the bot chooses and acts once |
+| Trick completed by a bot | Trick clear with `TrickCompleted`. The fourth card is already in the log | The full `botDelayMs`, then the trick clears once and the next turn is scheduled |
+| Trick completed by the player | Trick clear, built by `humanPlayCard` | Same as above |
+| The tenth trick | Trick clear with `TrickCompleted`, `HandScored`, and `HandStarted` or `GameFinished` | The full `botDelayMs`, then the hand result screen |
+| The player's own turn, or the hand result screen | None | No timer starts. The same screen is still showing |
+
+### Decision 3: Where the remembered setting lives
+
+| Option | Summary | Key cost |
+|---|---|---|
+| A: A field in the game store, read and written by a small storage module | Read once at startup, written when the setting changes | A second module for one value |
+| B: Zustand's `persist` middleware on the game store | Library code, limited to one field | Writes to storage on every store update, so a storage failure could interrupt play |
+| C: Read storage where it is needed | No store field | Setup and the table can disagree when storage is unavailable |
+
+### ✅ Recommendation: Option A, a store field with a storage module
+It matches how `botDifficulties` lives in the store and survives a new game. It would be wrong if several settings needed remembering.
+
+- Only the exact stored value `on` turns the setting on. A missing or corrupt value means off.
+- Reading never throws. The store loads with the app, so an error there would leave a blank screen.
+- If a write fails, the setting still applies until the app closes and isn't remembered.
+- Game Setup redirects to a game in progress, so the setting can only change between games.
+
+### Decision 4: Where the button sits
+
+| Option | Summary | Key cost |
+|---|---|---|
+| A: Fixed above the player's hand, at the left edge | Its own layer above every overlay | On short phones it covers the end of the left bot's face-down cards |
+| B: Fixed under the score bar | Near the other small buttons | Covers a discard card and the trump prompt on a phone |
+| C: In the score bar | No new layer | The nest and hand result screens cover the score bar, and `ScoreBar` is shared with online games |
+
+### ✅ Recommendation: Option A, above the hand at the left edge
+While the hand history or the hand result shows, the button moves to the bottom-left corner. At 360 by 740 and 360 by 640 it covers no control, history row or playable card on any of these screens, measured up to 25 hands. With the history open during play, it covers the bottom of one or two cards dimmed behind it. It would be wrong if an overlay gained a control in either spot.
+
+One overlap remains on screens 360 wide with a 34 px bottom safe area. It covers the left 8 px of Next Hand from 9 hands (640 tall) or 11 (740 tall), and rows of the score bar's history from 10 or 13.
+
+- `GamePage` renders the button and the screen. `OnlineGamePage` has neither.
+- The button shows when the setting is on and `overlay` isn't `game-over`. The last hand's result screen still has `overlay` at `hand-result`, so the button shows there.
+- The button is hidden while the flag screen is open. The second tap of a double tap lands on the screen's background, which does nothing.
+
+### Consequences
+- Slices 3 and 4 close the screen through the same action after saving.
+- Pausing doesn't stop the announcement banner's own timer, so a banner can expire behind the flag screen.
+- The history list in `HandResultOverlay` scrolls, which keeps the tabs and Next Hand on screen in long games, online too. It opens at the top, so in long games the newest hand needs a scroll.
+- The web tests have no DOM, so the walkthrough covers the real back gesture and button layering.
+
+### Required tests
+
+| Requirement | Relied on by | Enforcing test |
+|---|---|---|
+| The player can't add a card to a full trick, including during and right after a pause | `humanPlayCard` in `gameStore.ts`, which checks for a waiting timer | A card played while paused on a full trick, and again right after closing, leaves the event log unchanged |
+| The game keeps playing while the player is away from the table | `SetupPage`'s redirect back to a game in progress | After the table closes the flag screen on the way out, the waiting bot acts once with no page mounted |
+| Back can change the history entry without unmounting the table | `GamePage`, after Start Game adds `/game` twice | The table's cleanup for a changed location key closes the flag screen and restarts the waiting step |
+| Loading the store never throws | `App.tsx`, which loads the store on every route | Reading the setting returns off when storage is missing, throws, or holds an unknown value |
+| Screens under the flag screen stay mounted | The chosen bid in `BiddingOverlay` and the open tab in `HandResultOverlay` | With the flag screen open, the page still renders the overlay beneath it |
+
+## Slice 2 interface spec
+
+### Store
+
+`apps/web/src/store/gameStore.types.ts`:
+
+```ts
+export type PendingStep =
+  | { kind: "bot-turn" }
+  | { kind: "trick-clear"; events: GameEvent[] };
+
+// AppState
+flagScreenOpen: boolean;
+pendingStep: PendingStep | null;
+misplayReportsEnabled: boolean;
+
+// AppActions
+openFlagScreen: () => void;
+closeFlagScreen: () => void;
+setMisplayReportsEnabled: (enabled: boolean) => void;
+_startPendingStep: (step: PendingStep) => void;
+_submitHumanBid: (command: PlaceBid | PassBid | ShootMoon) => void;
+```
+
+`apps/web/src/store/gameStore.ts`:
+
+- `_startPendingStep` works out the delay from the step and the current phase, starts the timer, and sets `pendingStep` and `botTimeoutId` together. `_scheduleNextTurn`, `_dispatchBotTurn` and `humanPlayCard` use it in place of their own `setTimeout` calls.
+- When a bot-turn timer fires, it calls `_dispatchBotTurn`. When a trick-clear timer fires, it applies the step's events, clears `botTimeoutId`, `pendingStep` and `biddingThinkingSeat`, then calls `_scheduleNextTurn`.
+- Wherever `botTimeoutId` is set to null, `pendingStep` is too, except in `openFlagScreen`.
+- `openFlagScreen` does nothing if the screen is open, there is no game, or `overlay` is `game-over`. Otherwise it clears the timer, sets `botTimeoutId` to null, keeps `pendingStep`, and sets `flagScreenOpen`.
+- `closeFlagScreen` does nothing if the screen is closed. Otherwise it clears `flagScreenOpen`, then passes any `pendingStep` to `_startPendingStep`. It doesn't call `_scheduleNextTurn`, which would take the nest a second time.
+- These return early while `flagScreenOpen` is true: `humanPlayCard`, `humanPlaceBid`, `humanPassBid`, `humanShootMoon`, `toggleDiscard`, `confirmDiscards`, `humanSelectTrump`, `acknowledgeHandResult`.
+- `humanPlaceBid`, `humanPassBid` and `humanShootMoon` go through `_submitHumanBid`, which holds their pause guard.
+- `freshTable()` returns the fields of a table with no game, including `flagScreenOpen` and `pendingStep`. The initial state, `startGame` and `resetGame` use it, and it leaves `misplayReportsEnabled` alone.
+- `misplayReportsEnabled` starts from `readMisplayReportsEnabled()`. `setMisplayReportsEnabled` updates the field, then writes it.
+
+`apps/web/src/devCheat.ts`: `dealMoonHand` starts from `freshTable()`.
+
+### Setting storage
+
+`apps/web/src/utils/misplayReportSetting.ts` (new), storage key `rookReportMisplays`, values `on` and `off`:
+
+```ts
+export function readMisplayReportsEnabled(): boolean;
+export function writeMisplayReportsEnabled(enabled: boolean): void;
+```
+
+Neither throws. Both keep the `localStorage` access itself inside the error handling, because a browser that blocks storage throws on access.
+
+### Screens
+
+`apps/web/src/components/ReportMisplayOverlay/ReportMisplayOverlay.tsx` (new, with a CSS module):
+
+```ts
+type Props = { onCancel: () => void };
+export default function ReportMisplayOverlay({ onCancel }: Props);
+```
+
+- A dialog titled "Report misplay" that says the game is paused, with one Cancel button. Tapping the background does nothing.
+- Fixed to the full viewport at `z-index: 310`. The panel is centered, which keeps Cancel away from the flag button's position.
+
+`apps/web/src/pages/GamePage.tsx`:
+
+- The flag button is "🚩" with `aria-label="Report misplay"`. Its style in `GamePage.module.css` is fixed, `left: 4px`, `bottom: 140px`, 44 by 44 px, `z-index: 300`. That is above the game over screen (200) and below the update banner (9999). While `historyModalOpen` is true or `overlay` is `hand-result`, its bottom is 4 px plus the safe area.
+- `GameOverlayLayer` holds the button, the flag screen and every overlay that renders after the table.
+- `ReportMisplayOverlay` renders when `flagScreenOpen` is true, alongside the current overlay.
+- An effect keyed on `useLocation().key` returns a cleanup that calls `closeFlagScreen`. It sits above the early return for a missing game.
+
+`apps/web/src/pages/SetupPage.tsx`: `SetupViewProps` gains two required props, and `SetupView` shows a checkbox labeled "Report bot misplays" below the bot difficulties.
+
+```ts
+misplayReportsEnabled: boolean;
+onSetMisplayReportsEnabled: (enabled: boolean) => void;
+```
+
+### Test files
+
+- `apps/web/src/store/gameStore.pause.test.ts` (new) covers the resume cases, and `gameStore.pauseActions.test.ts` (new) covers player actions, repeated taps, new game and leaving the table, with fake timers and shared fixtures in `gameStore.pause.fixtures.ts`. Each resume case checks that nothing happens just before the full delay, that the step runs once after it, and that the event log gains each expected event exactly once. Expert bids are random, so logs from two runs can't be compared.
+- `apps/web/src/utils/misplayReportSetting.test.ts` (new).
+- `apps/web/src/pages/GamePage.test.tsx` (new): button visibility and the location cleanup, using the mocked-hook pattern from `OnlineGamePage.hooks.test.tsx`.
+- `apps/web/src/components/ReportMisplayOverlay/ReportMisplayOverlay.test.tsx` (new).
+- `apps/web/src/pages/SetupPage.test.tsx`: add the two new props to the existing fixtures.
+- `apps/web/src/pages/SetupPage.hooks.test.tsx` (new): the checkbox reads and updates the store.

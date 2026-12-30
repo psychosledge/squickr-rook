@@ -1,4 +1,5 @@
-import type { Seat, Team } from "@rook/engine";
+import { BOT_DIFFICULTY_LABELS } from "@rook/engine";
+import type { PlayerInfo, Seat, Team } from "@rook/engine";
 
 export function getSeatLabel(seat: Seat): string {
   const labels: Record<Seat, string> = {
@@ -37,4 +38,19 @@ export function teamDisplay(
   const n1 = seatNames[s1] ?? getSeatLabel(s1);
   const n2 = seatNames[s2] ?? getSeatLabel(s2);
   return `${n1} & ${n2}`;
+}
+
+export function buildSeatNames(players: PlayerInfo[]): Partial<Record<Seat, string>> {
+  return Object.fromEntries(players.map(({ seat, name }) => [seat, name]));
+}
+
+/** Difficulty labels for the bot seats. Human seats have none. */
+export function buildDifficultyLabels(players: PlayerInfo[]): Partial<Record<Seat, string>> {
+  const labels: Partial<Record<Seat, string>> = {};
+  for (const player of players) {
+    if (player.kind === "bot" && player.botProfile) {
+      labels[player.seat] = BOT_DIFFICULTY_LABELS[player.botProfile.difficulty];
+    }
+  }
+  return labels;
 }

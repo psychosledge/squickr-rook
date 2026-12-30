@@ -11,7 +11,7 @@
 
 import { DEFAULT_RULES, BOT_PRESETS } from "@rook/engine";
 import type { GameState } from "@rook/engine";
-import { useGameStore } from "./store/gameStore";
+import { freshTable, useGameStore } from "./store/gameStore";
 
 function dealMoonHand(): void {
   // 1. Clear any pending bot timeout so we don't have two bot loops racing.
@@ -66,14 +66,9 @@ function dealMoonHand(): void {
 
   // 3. Inject directly into the store (bypasses all event sourcing — dev only).
   useGameStore.setState({
+    ...freshTable(),
     gameState: riggedState,
-    overlay: "none",
-    pendingDiscards: [],
-    pendingHandScore: null,
-    botTimeoutId: null,
     announcement: "🌙 DEV: Moon hand — lead trump to win all 10 tricks!",
-    gameOverReason: null,
-    eventLog: [],
   });
 
   // 4. Kick off the bot loop so bots respond after each human card play.

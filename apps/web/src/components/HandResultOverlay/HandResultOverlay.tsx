@@ -14,8 +14,6 @@ type Props = {
   seatNames?: Partial<Record<Seat, string>>;
 };
 
-// ── Pure render helper (state is passed in explicitly) ────────────────────────
-// Exported so tests can call it directly without hitting React hooks.
 export type HandResultOverlayViewProps = Props & {
   activeTab: "result" | "history";
   onTabChange: (tab: "result" | "history") => void;
@@ -147,10 +145,12 @@ export function HandResultOverlayView({
         )}
 
         {hasTabs && activeTab === "history" && handHistory && (
-          <HandHistoryTable
-            rows={buildHandHistoryRows(handHistory, undefined, seatNames)}
-            highlightLast={true}
-          />
+          <div className={styles.historyScroll}>
+            <HandHistoryTable
+              rows={buildHandHistoryRows(handHistory, undefined, seatNames)}
+              highlightLast={true}
+            />
+          </div>
         )}
 
         <button className={styles.btn} onClick={onContinue}>

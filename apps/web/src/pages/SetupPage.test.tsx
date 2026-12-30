@@ -4,7 +4,6 @@ import type { BotDifficulty } from "@rook/engine";
 import { SetupView, DifficultyPicker } from "./SetupPage";
 import type { SetupViewProps, DifficultyPickerProps } from "./SetupPage";
 
-// Mock CSS modules
 vi.mock("./SetupPage.module.css", () => ({
   default: {
     page: "page",
@@ -18,6 +17,7 @@ vi.mock("./SetupPage.module.css", () => ({
     seatLabel: "seatLabel",
     pickerButtons: "pickerButtons",
     diffBtn: "diffBtn",
+    checkboxRow: "checkboxRow",
     active: "active",
     diffLabel: "diffLabel",
     divider: "divider",
@@ -108,6 +108,8 @@ function makeSetupViewProps(overrides: Partial<SetupViewProps> = {}): SetupViewP
     botDifficulties: { E: 3, S: 3, W: 3 },
     onSetAll: vi.fn(),
     onSetSeat: vi.fn(),
+    misplayReportsEnabled: false,
+    onSetMisplayReportsEnabled: vi.fn(),
     onStart: vi.fn(),
     onBack: vi.fn(),
     ...overrides,
@@ -253,6 +255,31 @@ describe("SetupView", () => {
     });
     // 3 (Set All) + 3 (East) + 3 (Partner) + 3 (West) = 12
     expect(diffBtns).toHaveLength(12);
+  });
+});
+
+describe("SetupView misplay reports setting", () => {
+  function findCheckbox(overrides: Partial<SetupViewProps>) {
+    const all = flattenElements(SetupView(makeSetupViewProps(overrides)));
+    const label = all.find((el) => el.type === "label" && flattenText(el).includes("Report bot misplays"));
+    return flattenElements(label).find((el) => el.type === "input");
+  }
+
+  it.each([true, false])("shows a labeled checkbox with checked=%s", (enabled) => {
+    const props = findCheckbox({ misplayReportsEnabled: enabled })?.props;
+
+    expect(props).toMatchObject({ type: "checkbox", checked: enabled });
+  });
+
+  it("passes the new value on when toggled", () => {
+    const onSetMisplayReportsEnabled = vi.fn();
+    const props = findCheckbox({ onSetMisplayReportsEnabled })?.props as
+      | { onChange: (e: unknown) => void }
+      | undefined;
+
+    props?.onChange({ target: { checked: true } });
+
+    expect(onSetMisplayReportsEnabled).toHaveBeenCalledExactlyOnceWith(true);
   });
 });
 

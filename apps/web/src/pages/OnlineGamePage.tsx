@@ -4,7 +4,6 @@ import { useOnlineGameStore, MID_GAME_ROOM_KEY } from "@/store/onlineGameStore";
 import type { SeatInfo } from "@/store/onlineGameStore.types";
 import type { OverlayKind } from "@/store/gameStore.types";
 import type { GameState, HandScore, Seat, CardId, Color, Team } from "@rook/engine";
-import { BOT_DIFFICULTY_LABELS } from "@rook/engine";
 import ScoreBar from "@/components/ScoreBar/ScoreBar";
 import GameTable from "@/components/GameTable/GameTable";
 import NestOverlay from "@/components/NestOverlay/NestOverlay";
@@ -17,6 +16,7 @@ import HandHistoryModal from "@/components/HandHistoryModal/HandHistoryModal";
 import LastTrickOverlay from "@/components/LastTrickOverlay/LastTrickOverlay";
 import { DisconnectAlert } from "@/components/DisconnectAlert/DisconnectAlert";
 import { sortHand } from "@/utils/sortHand";
+import { buildDifficultyLabels } from "@/utils/seatLabel";
 import { buildHandHistoryRows } from "@/utils/handHistory";
 import styles from "./OnlineGamePage.module.css";
 
@@ -218,8 +218,6 @@ export function shouldShowReconnecting(opts: {
   return opts.isReconnecting || opts.hasMidGameFlag || opts.lobbyPhase === "connecting";
 }
 
-// ── Default Export: OnlineGamePage ───────────────────────────────────────────
-
 export default function OnlineGamePage() {
   const { code } = useParams<{ code: string }>();
   const navigate = useNavigate();
@@ -316,13 +314,6 @@ export default function OnlineGamePage() {
 
   const humanTeam: Team = mySeat !== null && ["E", "W"].includes(mySeat) ? "EW" : "NS";
 
-  const difficultyLabels: Partial<Record<Seat, string>> = {};
-  for (const player of gameState.players) {
-    if (player.kind === "bot" && player.botProfile) {
-      difficultyLabels[player.seat] = BOT_DIFFICULTY_LABELS[player.botProfile.difficulty];
-    }
-  }
-
   const canShowLastTrick =
     gameState.completedTricks.length > 0 &&
     (gameState.phase === "playing" ||
@@ -342,7 +333,7 @@ export default function OnlineGamePage() {
       biddingThinkingSeat={biddingThinkingSeat}
       seatNames={seatNames}
       humanTeam={humanTeam}
-      difficultyLabels={difficultyLabels}
+      difficultyLabels={buildDifficultyLabels(gameState.players)}
       disconnectedAlert={disconnectedAlert}
       isHost={isHost}
       showLastTrick={showLastTrick}

@@ -14,6 +14,7 @@
   border-radius: 16px;
   padding: 24px;
   min-width: 280px;
+  max-height: 100dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -48,6 +49,12 @@
   font-weight: 700;
   cursor: pointer;
   margin-top: 4px;
+}
+
+.historyScroll {
+  width: 100%;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .tabs { display: flex; gap: 8px; width: 100%; }
@@ -90,4 +97,10 @@
     width: 100%;
     max-width: 280px;
   }
+}
+
+/* Next Hand reaches the bottom-left flag button's column at these widths */
+@media (max-width: 375px) {
+  .title { margin-top: 7px; }
+  .btn { margin-bottom: 7px; }
 }

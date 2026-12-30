@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { AppStore } from "./gameStore.types";
+import type { AppState, AppStore } from "./gameStore.types";
 import {
   INITIAL_STATE,
   DEFAULT_RULES,
@@ -16,8 +16,9 @@ import {
   cardFromId,
 } from "@rook/engine";
 import type { GameCommand, GameEvent, GameState, GameRules, Seat, BotProfile, CardId } from "@rook/engine";
-import type { BotDecisionAnnotation, BiddingAnnotation, DiscardAnnotation, TrumpAnnotation, PlayAnnotation, PlayReason, BidAction, BidEvent } from "../devLog";
+import type { BotDecisionAnnotation, BiddingAnnotation, DiscardAnnotation, TrumpAnnotation, PlayAnnotation, PlayReason, BidEvent } from "../devLog";
 import { getSeatLabel } from "@/utils/seatLabel";
+import { readMisplayReportsEnabled, writeMisplayReportsEnabled } from "@/utils/misplayReportSetting";
 
 const HUMAN_SEAT: Seat = "N";
 
@@ -211,10 +212,14 @@ function _buildAnnotation(
   }
 }
 
-/**
- * Wrapper around botChooseCommand that fires a dev-log annotation callback
- * (if registered) without affecting the command itself.
- */
+function _bidLogFields(command: GameCommand): Pick<BidEvent, "action" | "amount"> {
+  switch (command.type) {
+    case "PlaceBid": return { action: "place", amount: command.amount };
+    case "ShootMoon": return { action: "moon", amount: null };
+    default: return { action: "pass", amount: null };
+  }
+}
+
 function _botChooseCommandWithLog(
   state: GameState,
   seat: Seat,
@@ -227,21 +232,14 @@ function _botChooseCommandWithLog(
   const annotation = _buildAnnotation(state, seat, profile, command);
   if (cb && annotation) cb(annotation);
 
-  // Fire bid event for bidding-phase commands
   const bidCb = storeState._devOnBidEvent;
   if (bidCb && state.phase === "bidding") {
-    const action: BidAction =
-      command.type === "PlaceBid" ? "place"
-      : command.type === "ShootMoon" ? "moon"
-      : "pass";
-    const amount = command.type === "PlaceBid" ? command.amount : null;
     const bidEvent: BidEvent = {
       seat,
       isHuman: false,
-      action,
-      amount,
+      ..._bidLogFields(command),
       standingBid: state.currentBid,
-      round: 1, // placeholder — GameLogger.onBidEvent will override
+      round: 1, // overridden by GameLogger.onBidEvent
       annotation: annotation?.phase === "bidding" ? annotation : null,
     };
     bidCb(bidEvent);
@@ -250,27 +248,32 @@ function _botChooseCommandWithLog(
   return command;
 }
 
-// ── Store ─────────────────────────────────────────────────────────────────────
+/** The table with no game on it, with new arrays on every call. */
+export function freshTable() {
+  return {
+    gameState: null,
+    eventLog: [],
+    overlay: "none",
+    pendingDiscards: [],
+    pendingHandScore: null,
+    botTimeoutId: null,
+    announcement: null,
+    gameOverReason: null,
+    historyModalOpen: false,
+    biddingThinkingSeat: null,
+    flagScreenOpen: false,
+    pendingStep: null,
+  } satisfies Partial<AppState>;
+}
 
 export const useGameStore = create<AppStore>((set, get) => ({
-  // ── Initial state ──────────────────────────────────────────────────────────
-  gameState: null,
-  eventLog: [],
-  overlay: "none",
-  pendingDiscards: [],
-  pendingHandScore: null,
-  botTimeoutId: null,
+  ...freshTable(),
   botDifficulties: { E: 3, S: 3, W: 3 },
-  announcement: null,
-  gameOverReason: null,
-  historyModalOpen: false,
-  biddingThinkingSeat: null,
+  misplayReportsEnabled: readMisplayReportsEnabled(),
   _devOnBotDecision: undefined,
   _devOnHandComplete: undefined,
   _devOnHandStart: undefined,
   _devOnBidEvent: undefined,
-
-  // ── Actions ────────────────────────────────────────────────────────────────
 
   startGame: (difficulties) => {
     const { botTimeoutId } = get();
@@ -292,21 +295,9 @@ export const useGameStore = create<AppStore>((set, get) => ({
       timestamp: Date.now(),
     };
 
-    // Reset all non-gameState fields first. gameState is set to null so that
-    // _applyEvents picks up INITIAL_STATE as its base (via the ?? fallback).
-    // eventLog is cleared here so _applyEvents doesn't append to stale history.
     set({
-      gameState: null,
-      eventLog: [],
-      overlay: "none",
-      pendingDiscards: [],
-      pendingHandScore: null,
-      botTimeoutId: null,
+      ...freshTable(),
       botDifficulties: difficulties,
-      announcement: null,
-      gameOverReason: null,
-      historyModalOpen: false,
-      biddingThinkingSeat: null,
     });
 
     // Route through _applyEvents so all dev callbacks (including _devOnHandStart
@@ -319,18 +310,7 @@ export const useGameStore = create<AppStore>((set, get) => ({
   resetGame: () => {
     const { botTimeoutId } = get();
     if (botTimeoutId !== null) clearTimeout(botTimeoutId);
-    set({
-      gameState: null,
-      eventLog: [],
-      overlay: "none",
-      pendingDiscards: [],
-      pendingHandScore: null,
-      botTimeoutId: null,
-      announcement: null,
-      gameOverReason: null,
-      historyModalOpen: false,
-      biddingThinkingSeat: null,
-    });
+    set(freshTable());
   },
 
   _applyEvents: (events) => {
@@ -428,21 +408,16 @@ export const useGameStore = create<AppStore>((set, get) => ({
 
     const { activePlayer, phase } = gameState;
 
-    // Human's turn
     if (activePlayer === HUMAN_SEAT) {
       if (phase === "bidding") {
         set({ overlay: "bidding", biddingThinkingSeat: null });
       } else if (phase === "nest") {
-        // Issue TakeNest immediately so the hand has all 15 cards before overlay opens
-        const gs = get().gameState;
-        if (gs) {
-          const takeResult = validateCommand(gs, { type: "TakeNest", seat: HUMAN_SEAT }, gs.rules);
-          if (!takeResult.ok) {
-            console.error("Unexpected TakeNest failure:", takeResult.error);
-            return;
-          }
-          get()._applyEvents(takeResult.events);
+        const takeResult = validateCommand(gameState, { type: "TakeNest", seat: HUMAN_SEAT }, gameState.rules);
+        if (!takeResult.ok) {
+          console.error("Unexpected TakeNest failure:", takeResult.error);
+          return;
         }
+        get()._applyEvents(takeResult.events);
         set({ overlay: "nest" });
       } else if (phase === "trump") {
         set({ overlay: "trump" });
@@ -452,15 +427,29 @@ export const useGameStore = create<AppStore>((set, get) => ({
       return;
     }
 
-    // Bot's turn — keep overlay open during bidding, set thinking seat
     if (phase === "bidding") {
       set({ overlay: "bidding", biddingThinkingSeat: activePlayer });
     }
-    const delay = (phase === "playing" || phase === "bidding")
-      ? (gameState.rules.botDelayMs ?? 1000)
-      : 0;
-    const id = setTimeout(() => get()._dispatchBotTurn(), delay);
-    set({ botTimeoutId: id });
+    get()._startPendingStep({ kind: "bot-turn" });
+  },
+
+  _startPendingStep: (step) => {
+    const { gameState } = get();
+    if (!gameState) return;
+
+    const { phase, rules } = gameState;
+    const isDelayed = step.kind === "trick-clear" || phase === "playing" || phase === "bidding";
+    const delay = isDelayed ? (rules.botDelayMs ?? 1000) : 0;
+    const id = setTimeout(() => {
+      if (step.kind === "bot-turn") {
+        get()._dispatchBotTurn();
+        return;
+      }
+      get()._applyEvents(step.events);
+      set({ botTimeoutId: null, pendingStep: null, biddingThinkingSeat: null });
+      get()._scheduleNextTurn();
+    }, delay);
+    set({ botTimeoutId: id, pendingStep: step });
   },
 
   _dispatchBotTurn: () => {
@@ -487,33 +476,22 @@ export const useGameStore = create<AppStore>((set, get) => ({
     const trickCompletedIdx = result.events.findIndex((e) => e.type === "TrickCompleted");
 
     if (trickCompletedIdx !== -1) {
-      // Split: apply up to and including CardPlayed first, then after a delay apply the rest
       const preEvents = result.events.slice(0, trickCompletedIdx);
       const postEvents = result.events.slice(trickCompletedIdx);
       get()._applyEvents(preEvents);
-      set({ botTimeoutId: null });
-      const delay = get().gameState?.rules.botDelayMs ?? 1000;
-      const id = setTimeout(() => {
-        get()._applyEvents(postEvents);
-        set({ botTimeoutId: null, biddingThinkingSeat: null });
-        get()._scheduleNextTurn();
-      }, delay);
-      set({ botTimeoutId: id });
+      get()._startPendingStep({ kind: "trick-clear", events: postEvents });
     } else {
       get()._applyEvents(result.events);
-      set({ botTimeoutId: null, biddingThinkingSeat: null });
+      set({ botTimeoutId: null, pendingStep: null, biddingThinkingSeat: null });
       get()._scheduleNextTurn();
     }
   },
 
   humanPlayCard: (cardId) => {
-    const { gameState, botTimeoutId } = get();
-    if (!gameState) return;
+    const { gameState, botTimeoutId, flagScreenOpen } = get();
+    if (!gameState || flagScreenOpen) return;
 
-    // Guard against the split-animation race window: when a bot has just played
-    // the trick-completing card, botTimeoutId is non-null while TrickCompleted is
-    // pending. activePlayer may temporarily read as "N" during this window.
-    // Reject the click to prevent injecting a card into an already-full trick.
+    // activePlayer can read "N" while a bot's completed trick is still pending
     if (botTimeoutId !== null) {
       return;
     }
@@ -532,114 +510,45 @@ export const useGameStore = create<AppStore>((set, get) => ({
     const trickCompletedIdx = result.events.findIndex((e) => e.type === "TrickCompleted");
 
     if (trickCompletedIdx !== -1) {
-      // Apply pre-trick events immediately (shows 4th card), then rest after delay
       const preEvents = result.events.slice(0, trickCompletedIdx);
       const postEvents = result.events.slice(trickCompletedIdx);
       get()._applyEvents(preEvents);
-      const delay = get().gameState?.rules.botDelayMs ?? 1000;
-      const id = setTimeout(() => {
-        get()._applyEvents(postEvents);
-        set({ botTimeoutId: null });
-        get()._scheduleNextTurn();
-      }, delay);
-      set({ botTimeoutId: id });
+      get()._startPendingStep({ kind: "trick-clear", events: postEvents });
     } else {
       get()._applyEvents(result.events);
       get()._scheduleNextTurn();
     }
   },
 
-  humanPlaceBid: (amount) => {
-    const { gameState } = get();
-    if (!gameState) return;
-    const result = validateCommand(
-      gameState,
-      { type: "PlaceBid", seat: HUMAN_SEAT, amount },
-      gameState.rules,
-    );
-    if (!result.ok) {
-      console.warn("Illegal PlaceBid:", result.error);
-      return;
-    }
-    const bidCb = get()._devOnBidEvent;
-    if (bidCb) {
-      const bidEvent: BidEvent = {
-        seat: HUMAN_SEAT,
-        isHuman: true,
-        action: "place",
-        amount,
-        standingBid: gameState.currentBid,
-        round: 1, // placeholder — GameLogger.onBidEvent will override
-        annotation: null,
-      };
-      bidCb(bidEvent);
-    }
-    get()._applyEvents(result.events);
-    set({ biddingThinkingSeat: null });
-    get()._scheduleNextTurn();
-  },
+  humanPlaceBid: (amount) => get()._submitHumanBid({ type: "PlaceBid", seat: HUMAN_SEAT, amount }),
 
-  humanPassBid: () => {
-    const { gameState } = get();
-    if (!gameState) return;
-    const result = validateCommand(
-      gameState,
-      { type: "PassBid", seat: HUMAN_SEAT },
-      gameState.rules,
-    );
-    if (!result.ok) {
-      console.warn("Illegal PassBid:", result.error);
-      return;
-    }
-    const bidCb = get()._devOnBidEvent;
-    if (bidCb) {
-      const bidEvent: BidEvent = {
-        seat: HUMAN_SEAT,
-        isHuman: true,
-        action: "pass",
-        amount: null,
-        standingBid: gameState.currentBid,
-        round: 1, // placeholder — GameLogger.onBidEvent will override
-        annotation: null,
-      };
-      bidCb(bidEvent);
-    }
-    get()._applyEvents(result.events);
-    set({ biddingThinkingSeat: null });
-    get()._scheduleNextTurn();
-  },
+  humanPassBid: () => get()._submitHumanBid({ type: "PassBid", seat: HUMAN_SEAT }),
 
-  humanShootMoon: () => {
-    const { gameState } = get();
-    if (!gameState) return;
-    const result = validateCommand(
-      gameState,
-      { type: "ShootMoon", seat: HUMAN_SEAT },
-      gameState.rules,
-    );
+  humanShootMoon: () => get()._submitHumanBid({ type: "ShootMoon", seat: HUMAN_SEAT }),
+
+  _submitHumanBid: (command) => {
+    const { gameState, flagScreenOpen, _devOnBidEvent } = get();
+    if (!gameState || flagScreenOpen) return;
+    const result = validateCommand(gameState, command, gameState.rules);
     if (!result.ok) {
-      console.warn("Illegal ShootMoon:", result.error);
+      console.warn(`Illegal ${command.type}:`, result.error);
       return;
     }
-    const bidCb = get()._devOnBidEvent;
-    if (bidCb) {
-      const bidEvent: BidEvent = {
-        seat: HUMAN_SEAT,
-        isHuman: true,
-        action: "moon",
-        amount: null,
-        standingBid: gameState.currentBid,
-        round: 1, // placeholder — GameLogger.onBidEvent will override
-        annotation: null,
-      };
-      bidCb(bidEvent);
-    }
+    _devOnBidEvent?.({
+      seat: HUMAN_SEAT,
+      isHuman: true,
+      ..._bidLogFields(command),
+      standingBid: gameState.currentBid,
+      round: 1,
+      annotation: null,
+    });
     get()._applyEvents(result.events);
     set({ biddingThinkingSeat: null });
     get()._scheduleNextTurn();
   },
 
   toggleDiscard: (cardId) => {
+    if (get().flagScreenOpen) return;
     set((s) => {
       const already = s.pendingDiscards.includes(cardId);
       if (already) {
@@ -651,8 +560,8 @@ export const useGameStore = create<AppStore>((set, get) => ({
   },
 
   confirmDiscards: () => {
-    const { gameState, pendingDiscards } = get();
-    if (!gameState || pendingDiscards.length !== 5) return;
+    const { gameState, pendingDiscards, flagScreenOpen } = get();
+    if (!gameState || flagScreenOpen || pendingDiscards.length !== 5) return;
 
     let gs = gameState;
     const allEvents: GameEvent[] = [];
@@ -687,8 +596,8 @@ export const useGameStore = create<AppStore>((set, get) => ({
   },
 
   humanSelectTrump: (color) => {
-    const { gameState } = get();
-    if (!gameState) return;
+    const { gameState, flagScreenOpen } = get();
+    if (!gameState || flagScreenOpen) return;
 
     const result = validateCommand(
       gameState,
@@ -707,8 +616,9 @@ export const useGameStore = create<AppStore>((set, get) => ({
   },
 
   acknowledgeHandResult: () => {
+    const { gameState, flagScreenOpen } = get();
+    if (flagScreenOpen) return;
     set({ pendingHandScore: null });
-    const { gameState } = get();
     if (gameState?.phase === "finished") {
       set({ overlay: "game-over" });
     } else {
@@ -727,6 +637,25 @@ export const useGameStore = create<AppStore>((set, get) => ({
 
   openHistoryModal: () => set({ historyModalOpen: true }),
   closeHistoryModal: () => set({ historyModalOpen: false }),
+
+  openFlagScreen: () => {
+    const { flagScreenOpen, gameState, overlay, botTimeoutId } = get();
+    if (flagScreenOpen || !gameState || overlay === "game-over") return;
+    if (botTimeoutId !== null) clearTimeout(botTimeoutId);
+    set({ botTimeoutId: null, flagScreenOpen: true });
+  },
+
+  closeFlagScreen: () => {
+    const { flagScreenOpen, pendingStep } = get();
+    if (!flagScreenOpen) return;
+    set({ flagScreenOpen: false });
+    if (pendingStep !== null) get()._startPendingStep(pendingStep);
+  },
+
+  setMisplayReportsEnabled: (enabled) => {
+    set({ misplayReportsEnabled: enabled });
+    writeMisplayReportsEnabled(enabled);
+  },
 
   _setLoggerCallbacks: (callbacks) => set({
     _devOnBotDecision: callbacks.onBotDecision,

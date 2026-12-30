@@ -3,8 +3,8 @@ import React from "react";
 import { HandResultOverlayView } from "./HandResultOverlay";
 import type { HandResultOverlayViewProps } from "./HandResultOverlay";
 import type { HandScore } from "@rook/engine";
+import HandHistoryTable from "@/components/HandHistoryTable/HandHistoryTable";
 
-// Mock CSS modules
 vi.mock("./HandResultOverlay.module.css", () => ({
   default: {
     overlay: "overlay",
@@ -21,6 +21,7 @@ vi.mock("./HandResultOverlay.module.css", () => ({
     tabs: "tabs",
     tab: "tab",
     activeTab: "activeTab",
+    historyScroll: "historyScroll",
   },
 }));
 
@@ -371,6 +372,27 @@ describe("HandResultOverlay", () => {
     );
     // The 3rd arg to buildHandHistoryRows should be the seatNames
     expect(lastBuildHandHistoryRowsArgs[2]).toEqual(seatNames);
+  });
+});
+
+describe("HandResultOverlay — history scroll area", () => {
+  const classOf = (el: React.ReactElement) => (el.props as { className?: string }).className;
+
+  function scrollAreas(activeTab: "result" | "history") {
+    const tree = HandResultOverlayView(makeViewProps({ activeTab, handHistory: [makeHandScore()] }));
+    return flattenElements(tree).filter((el) => classOf(el) === "historyScroll");
+  }
+
+  it("wraps only the history table, leaving the title, tabs and Next Hand outside", () => {
+    const areas = scrollAreas("history");
+
+    expect(areas).toHaveLength(1);
+    const inside = flattenElements(areas[0]).slice(1);
+    expect(inside.map((el) => el.type)).toEqual([HandHistoryTable]);
+  });
+
+  it("isn't on the result tab", () => {
+    expect(scrollAreas("result")).toHaveLength(0);
   });
 });
 

@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { getSeatLabel, getLobbyLabel, getTeamLabel, teamDisplay } from "./seatLabel";
+import { buildDifficultyLabels, buildSeatNames, getSeatLabel, getLobbyLabel, getTeamLabel, teamDisplay } from "./seatLabel";
+import { BOT_PRESETS } from "@rook/engine";
+import type { PlayerInfo } from "@rook/engine";
 
 describe("getSeatLabel", () => {
   it('getSeatLabel("N") === "P1"', () => {
@@ -63,5 +65,21 @@ describe("getLobbyLabel", () => {
 
   it('getLobbyLabel("W") === "P4"', () => {
     expect(getLobbyLabel("W")).toBe("P4");
+  });
+});
+
+describe("labels built from the players", () => {
+  const players: PlayerInfo[] = [
+    { seat: "N", name: "You", kind: "human" },
+    { seat: "E", name: "P2", kind: "bot", botProfile: BOT_PRESETS[1] },
+    { seat: "S", name: "P3", kind: "bot", botProfile: BOT_PRESETS[5] },
+  ];
+
+  it("names every seat", () => {
+    expect(buildSeatNames(players)).toEqual({ N: "You", E: "P2", S: "P3" });
+  });
+
+  it("gives difficulty labels to bots only", () => {
+    expect(buildDifficultyLabels(players)).toEqual({ E: "Beginner", S: "Expert" });
   });
 });

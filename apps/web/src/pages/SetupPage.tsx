@@ -11,10 +11,6 @@ const DISPLAYED_DIFFICULTIES: { value: BotDifficulty; label: string }[] = [
   { value: 5, label: 'Hard' },
 ];
 
-// ---------------------------------------------------------------------------
-// Pure sub-components (exported for unit testing)
-// ---------------------------------------------------------------------------
-
 export type DifficultyPickerProps = {
   value: BotDifficulty;
   onChange: (d: BotDifficulty) => void;
@@ -45,6 +41,8 @@ export type SetupViewProps = {
   botDifficulties: Record<"E" | "S" | "W", BotDifficulty>;
   onSetAll: (d: BotDifficulty) => void;
   onSetSeat: (seat: "E" | "S" | "W", d: BotDifficulty) => void;
+  misplayReportsEnabled: boolean;
+  onSetMisplayReportsEnabled: (enabled: boolean) => void;
   onStart: () => void;
   onBack: () => void;
 };
@@ -53,6 +51,8 @@ export function SetupView({
   botDifficulties,
   onSetAll,
   onSetSeat,
+  misplayReportsEnabled,
+  onSetMisplayReportsEnabled,
   onStart,
   onBack,
 }: SetupViewProps) {
@@ -108,6 +108,17 @@ export function SetupView({
           value={botDifficulties.W}
           onChange={(d) => onSetSeat("W", d)}
         />
+
+        <div className={styles.divider} />
+
+        <label className={styles.checkboxRow}>
+          <input
+            type="checkbox"
+            checked={misplayReportsEnabled}
+            onChange={(e) => onSetMisplayReportsEnabled(e.target.checked)}
+          />
+          Report bot misplays
+        </label>
       </div>
 
       <button className={styles.startBtn} onClick={onStart}>
@@ -117,16 +128,14 @@ export function SetupView({
   );
 }
 
-// ---------------------------------------------------------------------------
-// Stateful page component (default export)
-// ---------------------------------------------------------------------------
-
 export default function SetupPage() {
   const navigate = useNavigate();
   const gameState = useGameStore((s) => s.gameState);
   const botDifficulties = useGameStore((s) => s.botDifficulties);
   const setAllBotDifficulty = useGameStore((s) => s.setAllBotDifficulty);
   const setBotDifficultySeat = useGameStore((s) => s.setBotDifficultySeat);
+  const misplayReportsEnabled = useGameStore((s) => s.misplayReportsEnabled);
+  const setMisplayReportsEnabled = useGameStore((s) => s.setMisplayReportsEnabled);
   const startGame = useGameStore((s) => s.startGame);
 
   // If a game is already in progress, skip setup and go straight to it
@@ -144,6 +153,8 @@ export default function SetupPage() {
       botDifficulties={botDifficulties}
       onSetAll={setAllBotDifficulty}
       onSetSeat={setBotDifficultySeat}
+      misplayReportsEnabled={misplayReportsEnabled}
+      onSetMisplayReportsEnabled={setMisplayReportsEnabled}
       onStart={handleStart}
       onBack={() => void navigate("/")}
     />

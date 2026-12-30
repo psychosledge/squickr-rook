@@ -83,6 +83,22 @@
   flex-shrink: 0;
 }
 
+.checkboxRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 0.85rem;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.checkboxRow input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--color-accent);
+}
+
 .pickerButtons {
   display: flex;
   gap: 6px;

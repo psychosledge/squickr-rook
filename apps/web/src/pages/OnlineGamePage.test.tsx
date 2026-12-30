@@ -4,6 +4,7 @@ import type { GameState } from "@rook/engine";
 import { DEFAULT_RULES, BOT_PRESETS } from "@rook/engine";
 import { OnlineGamePageView, buildPlayAgainHandler, buildLeaveGameHandler, shouldShowReconnecting } from "./OnlineGamePage";
 import type { OnlineGamePageViewProps } from "./OnlineGamePage";
+import { useGameStore } from "@/store/gameStore";
 
 // Mock CSS modules
 vi.mock("./OnlineGamePage.module.css", () => ({
@@ -646,15 +647,21 @@ describe("shouldShowReconnecting — blank-screen guard", () => {
 
 });
 
-  it("28. passes difficultyLabels to GameTable", () => {
-    const difficultyLabels = { E: "Hard" };
-    const tree = OnlineGamePageView(makeProps({ difficultyLabels }));
-    const all = flattenElements(tree);
-    const tables = findByType(all, GameTable);
-    expect(tables).toHaveLength(1);
-    const p = tables[0].props as Record<string, unknown>;
-    expect(p.difficultyLabels).toEqual({ E: "Hard" });
-  });
+describe("OnlineGamePageView with misplay reports turned on", () => {
+  it.each(["none", "bidding", "nest", "trump", "hand-result", "game-over"] as const)(
+    "never shows the flag button when overlay is %s",
+    (overlay) => {
+      useGameStore.setState({ misplayReportsEnabled: true });
+
+      const tree = OnlineGamePageView(makeProps({ overlay, pendingHandScore: makeHandScore() }));
+
+      const flagButtons = flattenElements(tree).filter(
+        (el) => (el.props as Record<string, unknown>)["aria-label"] === "Report misplay",
+      );
+      expect(flagButtons).toHaveLength(0);
+    },
+  );
+});
 
 // Suppress unused import warnings
 void GameTable;

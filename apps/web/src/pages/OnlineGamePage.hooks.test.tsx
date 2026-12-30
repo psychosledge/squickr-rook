@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { INITIAL_STATE } from "@rook/engine";
+import { BOT_PRESETS, INITIAL_STATE } from "@rook/engine";
+import type { PlayerInfo } from "@rook/engine";
 import type { OnlineStoreState } from "@/store/onlineGameStore.types";
 import OnlineGamePage, { OnlineGamePageView } from "./OnlineGamePage";
 
@@ -73,5 +74,40 @@ describe("OnlineGamePage — hook order across renders", () => {
     const output = renderPage();
 
     expect(output?.type).toBe(OnlineGamePageView);
+  });
+});
+
+describe("OnlineGamePage — bot difficulty labels", () => {
+  function labelsFor(players: PlayerInfo[]) {
+    Object.assign(fake.store, {
+      lobbyPhase: "playing",
+      mySeat: "N",
+      _socket: {} as WebSocket,
+      gameState: { ...INITIAL_STATE, phase: "playing", players },
+    });
+    const output = renderPage();
+    expect(output?.type).toBe(OnlineGamePageView);
+    return (output!.props as { difficultyLabels: unknown }).difficultyLabels;
+  }
+
+  beforeEach(async () => {
+    const { INITIAL_ONLINE_STATE } = await import("@/store/onlineGameStore");
+    fake.previousRenderHookCount = null;
+    fake.store = { ...INITIAL_ONLINE_STATE };
+  });
+
+  it("labels only bots that have a profile", () => {
+    const labels = labelsFor([
+      { seat: "N", name: "Ann", kind: "human" },
+      { seat: "E", name: "Bot", kind: "bot", botProfile: BOT_PRESETS[5] },
+      { seat: "S", name: "Bot", kind: "bot" },
+      { seat: "W", name: "Bo", kind: "human", botProfile: BOT_PRESETS[1] },
+    ]);
+
+    expect(labels).toStrictEqual({ E: "Expert" });
+  });
+
+  it("passes an empty object when there are no players", () => {
+    expect(labelsFor([])).toStrictEqual({});
   });
 });

@@ -1,16 +1,16 @@
-/**
- * Tests for the dev-logging callbacks wired into _applyEvents.
- *
- * Regression coverage for the Hand 0 bug:
- *   Hand 0 is dealt by the GameStarted event (no HandStarted event is emitted
- *   for it), so _devOnHandStart must also fire on GameStarted — otherwise the
- *   very first hand is never reported to the logger and startingHands stays
- *   empty in the log.
- */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { useGameStore } from "./gameStore";
 import { INITIAL_STATE, DEFAULT_RULES, BOT_PRESETS, applyEvent } from "@rook/engine";
-import type { GameEvent } from "@rook/engine";
+import type { GameCommand, GameEvent } from "@rook/engine";
+
+const bot = vi.hoisted(() => ({ command: null as unknown }));
+
+vi.mock("@rook/engine", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@rook/engine")>();
+  const botChooseCommand: typeof actual.botChooseCommand = (...args) =>
+    (bot.command as GameCommand | null) ?? actual.botChooseCommand(...args);
+  return { ...actual, botChooseCommand };
+});
 
 function resetStore() {
   useGameStore.setState({
@@ -117,5 +117,93 @@ describe("gameStore _applyEvents — _devOnHandStart callback", () => {
     const [timestamp, gameState] = callback.mock.calls[0]!;
     expect(typeof timestamp).toBe("number");
     expect(gameState).toMatchObject({ phase: "bidding" });
+  });
+});
+
+describe("gameStore human bids — _devOnBidEvent callback", () => {
+  const BIDS = [
+    { action: "place", amount: 105, logged: "BidPlaced", bid: () => useGameStore.getState().humanPlaceBid(105) },
+    { action: "pass", amount: null, logged: "BidPassed", bid: () => useGameStore.getState().humanPassBid() },
+    { action: "moon", amount: null, logged: "MoonDeclared", bid: () => useGameStore.getState().humanShootMoon() },
+  ];
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    resetStore();
+    const dealt = applyEvent(INITIAL_STATE, { ...GAME_STARTED_EVENT, dealer: "W" });
+    useGameStore.setState({ gameState: { ...dealt, currentBid: 100 } });
+  });
+
+  afterEach(() => {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it.each(BIDS)("reports a $action once, before the bid is applied", ({ action, amount, logged, bid }) => {
+    const eventsAlreadyApplied: number[] = [];
+    const callback = vi.fn(() => {
+      eventsAlreadyApplied.push(useGameStore.getState().eventLog.length);
+    });
+    useGameStore.setState({ _devOnBidEvent: callback });
+
+    bid();
+
+    expect(callback).toHaveBeenCalledExactlyOnceWith({
+      seat: "N",
+      isHuman: true,
+      action,
+      amount,
+      standingBid: 100,
+      round: 1,
+      annotation: null,
+    });
+    expect(eventsAlreadyApplied).toEqual([0]);
+    expect(useGameStore.getState().eventLog[0]).toMatchObject({ type: logged, seat: "N" });
+  });
+
+  it("reports nothing and warns when the bid is illegal", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const callback = vi.fn();
+    useGameStore.setState({ _devOnBidEvent: callback });
+
+    useGameStore.getState().humanPlaceBid(100);
+
+    expect(callback).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledExactlyOnceWith("Illegal PlaceBid:", expect.any(String));
+    expect(useGameStore.getState().eventLog).toEqual([]);
+  });
+});
+
+describe("gameStore bot bids — _devOnBidEvent callback", () => {
+  const BIDS: { action: string; amount: number | null; command: GameCommand }[] = [
+    { action: "place", amount: 105, command: { type: "PlaceBid", seat: "E", amount: 105 } },
+    { action: "pass", amount: null, command: { type: "PassBid", seat: "E" } },
+    { action: "moon", amount: null, command: { type: "ShootMoon", seat: "E" } },
+  ];
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    resetStore();
+    const dealt = applyEvent(INITIAL_STATE, GAME_STARTED_EVENT);
+    useGameStore.setState({ gameState: { ...dealt, currentBid: 100 } });
+  });
+
+  afterEach(() => {
+    bot.command = null;
+    vi.clearAllTimers();
+    vi.useRealTimers();
+  });
+
+  it.each(BIDS)("reports the bot's $action with amount $amount", ({ action, amount, command }) => {
+    bot.command = command;
+    const callback = vi.fn();
+    useGameStore.setState({ _devOnBidEvent: callback });
+
+    useGameStore.getState()._dispatchBotTurn();
+
+    expect(callback).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ seat: "E", isHuman: false, action, amount, standingBid: 100 }),
+    );
   });
 });

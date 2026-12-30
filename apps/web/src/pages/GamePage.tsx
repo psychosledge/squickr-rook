@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { useGameStore } from "@/store/gameStore";
 import ScoreBar from "@/components/ScoreBar/ScoreBar";
 import GameTable from "@/components/GameTable/GameTable";
@@ -11,34 +11,31 @@ import GameOverScreen from "@/components/GameOverScreen/GameOverScreen";
 import AnnouncementBanner from "@/components/AnnouncementBanner/AnnouncementBanner";
 import HandHistoryModal from "@/components/HandHistoryModal/HandHistoryModal";
 import LastTrickOverlay from "@/components/LastTrickOverlay/LastTrickOverlay";
-import { BOT_DIFFICULTY_LABELS } from "@rook/engine";
-import type { Seat } from "@rook/engine";
+import ReportMisplayOverlay from "@/components/ReportMisplayOverlay/ReportMisplayOverlay";
+import type { GameState } from "@rook/engine";
 import { sortHand } from "@/utils/sortHand";
+import { buildDifficultyLabels, buildSeatNames } from "@/utils/seatLabel";
 import { buildHandHistoryRows } from "@/utils/handHistory";
 import styles from "./GamePage.module.css";
 
 export default function GamePage() {
   const navigate = useNavigate();
+  const { key: locationKey } = useLocation();
   const gameState = useGameStore((s) => s.gameState);
   const overlay = useGameStore((s) => s.overlay);
-  const pendingDiscards = useGameStore((s) => s.pendingDiscards);
-  const pendingHandScore = useGameStore((s) => s.pendingHandScore);
   const humanPlayCard = useGameStore((s) => s.humanPlayCard);
-  const toggleDiscard = useGameStore((s) => s.toggleDiscard);
-  const confirmDiscards = useGameStore((s) => s.confirmDiscards);
   const humanSelectTrump = useGameStore((s) => s.humanSelectTrump);
-  const acknowledgeHandResult = useGameStore((s) => s.acknowledgeHandResult);
   const resetGame = useGameStore((s) => s.resetGame);
   const humanPlaceBid = useGameStore((s) => s.humanPlaceBid);
   const humanPassBid = useGameStore((s) => s.humanPassBid);
   const humanShootMoon = useGameStore((s) => s.humanShootMoon);
-  const gameOverReason = useGameStore((s) => s.gameOverReason);
   const historyModalOpen = useGameStore((s) => s.historyModalOpen);
   const openHistoryModal = useGameStore((s) => s.openHistoryModal);
   const closeHistoryModal = useGameStore((s) => s.closeHistoryModal);
   const biddingThinkingSeat = useGameStore((s) => s.biddingThinkingSeat);
   const announcement = useGameStore((s) => s.announcement);
   const clearAnnouncement = useGameStore((s) => s.clearAnnouncement);
+  const closeFlagScreen = useGameStore((s) => s.closeFlagScreen);
 
   const [showLastTrick, setShowLastTrick] = useState(false);
   const handNumber = useGameStore((s) => s.gameState?.handNumber ?? 0);
@@ -53,21 +50,10 @@ export default function GamePage() {
     setShowLastTrick(false);
   }, [handNumber]);
 
+  // A back gesture can change the history entry while this page stays mounted
+  useEffect(() => closeFlagScreen, [locationKey, closeFlagScreen]);
+
   if (!gameState) return null;
-
-  // Build difficulty labels for bot seats (human seat N gets nothing)
-  const difficultyLabels: Partial<Record<Seat, string>> = {};
-  for (const player of gameState.players) {
-    if (player.kind === "bot" && player.botProfile) {
-      difficultyLabels[player.seat] = BOT_DIFFICULTY_LABELS[player.botProfile.difficulty];
-    }
-  }
-
-  // Build seat name map from player info
-  const seatNames: Partial<Record<Seat, string>> = {};
-  for (const player of gameState.players) {
-    seatNames[player.seat] = player.name;
-  }
 
   const canShowLastTrick =
     gameState.completedTricks.length > 0 &&
@@ -111,9 +97,46 @@ export default function GamePage() {
         <TrumpPicker onSelect={humanSelectTrump} />
       )}
 
-      {/* seatNames intentionally omitted — CurrentTrick uses humanSeat="N" default in solo mode */}
-      <GameTable gameState={gameState} onPlayCard={humanPlayCard} difficultyLabels={difficultyLabels} biddingThinkingSeat={biddingThinkingSeat} />
+      <GameTable gameState={gameState} onPlayCard={humanPlayCard} difficultyLabels={buildDifficultyLabels(gameState.players)} biddingThinkingSeat={biddingThinkingSeat} />
 
+      <GameOverlayLayer
+        gameState={gameState}
+        showLastTrick={showLastTrick}
+        onCloseLastTrick={() => setShowLastTrick(false)}
+        onPlayAgain={handlePlayAgain}
+      />
+    </div>
+  );
+}
+
+export type GameOverlayLayerProps = {
+  gameState: GameState;
+  showLastTrick: boolean;
+  onCloseLastTrick: () => void;
+  onPlayAgain: () => void;
+};
+
+/** The overlays that render after the table. */
+export function GameOverlayLayer({ gameState, showLastTrick, onCloseLastTrick, onPlayAgain }: GameOverlayLayerProps) {
+  const overlay = useGameStore((s) => s.overlay);
+  const pendingDiscards = useGameStore((s) => s.pendingDiscards);
+  const pendingHandScore = useGameStore((s) => s.pendingHandScore);
+  const toggleDiscard = useGameStore((s) => s.toggleDiscard);
+  const confirmDiscards = useGameStore((s) => s.confirmDiscards);
+  const acknowledgeHandResult = useGameStore((s) => s.acknowledgeHandResult);
+  const gameOverReason = useGameStore((s) => s.gameOverReason);
+  const historyModalOpen = useGameStore((s) => s.historyModalOpen);
+  const misplayReportsEnabled = useGameStore((s) => s.misplayReportsEnabled);
+  const flagScreenOpen = useGameStore((s) => s.flagScreenOpen);
+  const openFlagScreen = useGameStore((s) => s.openFlagScreen);
+  const closeFlagScreen = useGameStore((s) => s.closeFlagScreen);
+
+  const flagButtonClass = historyModalOpen || overlay === "hand-result"
+    ? `${styles.flagButton} ${styles.flagButtonCorner}`
+    : styles.flagButton;
+
+  return (
+    <>
       {overlay === "nest" && (
         <NestOverlay
           hand={sortHand(gameState.hands["N"] ?? [], gameState.trump).filter((c) => c !== "ROOK")}
@@ -140,7 +163,7 @@ export default function GamePage() {
           winner={gameState.winner}
           finalScores={gameState.scores}
           reason={gameOverReason ?? "threshold-reached"}
-          onPlayAgain={handlePlayAgain}
+          onPlayAgain={onPlayAgain}
           handHistory={gameState.handHistory}
         />
       )}
@@ -150,10 +173,18 @@ export default function GamePage() {
           lastTrick={gameState.completedTricks[gameState.completedTricks.length - 1]!}
           trump={gameState.trump}
           humanSeat="N"
-          seatNames={seatNames}
-          onClose={() => setShowLastTrick(false)}
+          seatNames={buildSeatNames(gameState.players)}
+          onClose={onCloseLastTrick}
         />
       )}
-    </div>
+
+      {misplayReportsEnabled && !flagScreenOpen && overlay !== "game-over" && (
+        <button className={flagButtonClass} aria-label="Report misplay" onClick={openFlagScreen}>
+          🚩
+        </button>
+      )}
+
+      {flagScreenOpen && <ReportMisplayOverlay onCancel={closeFlagScreen} />}
+    </>
   );
 }
