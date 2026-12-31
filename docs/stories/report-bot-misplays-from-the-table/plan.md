@@ -280,27 +280,27 @@ Limits tests can't cover:
 
 Do this after all slices, on your phone for the GitHub steps.
 
-- [ ] Start an offline game without touching the setting. No flag button appears.
-- [ ] Turn the setting on, close and reopen the app, and check it is still on.
-- [ ] Start an all-Expert game. The button can be tapped during bidding, nest, trump and card play.
-- [ ] Tap it while a bot is about to play, wait ten seconds, and cancel. Nothing moved, and the bot plays once.
-- [ ] Tap it just after a trick's fourth card lands, then cancel. The trick clears once and the right player leads.
-- [ ] Open the flag screen and use the phone's back gesture. The screen closes and the game carries on.
-- [ ] Go back from the table to the lobby, then tap Continue. The same game carries on.
-- [ ] Flag a play from the current trick with a note, and one from the previous trick without.
-- [ ] During a hand, check that the flag screen never shows a bot's unplayed cards, the nest or a bot's discards.
-- [ ] Flag a bot's bid, pass and trump choice.
-- [ ] Type a note until it stops at 500 characters.
-- [ ] On the hand result screen, flag a play from the final trick. The result screen returns.
-- [ ] On the hand result screen, open the flag screen and check that all four dealt hands show with their bids, then flag a bid.
-- [ ] Check the waiting count on the hand result, game over and lobby screens, and again after reopening the app.
-- [ ] Check that the list says submitted reports are public.
-- [ ] Send a report from the hand result screen. GitHub opens filled in, and the same game continues when you return.
-- [ ] Send one while signed out of GitHub in the browser. The issue is still filled in after signing in.
-- [ ] Submit it and run the reviewer command on its body. The hands and flagged decision match the table.
-- [ ] Cut the end off a copy and run the command again. It reports an error and prints no position.
-- [ ] Mark the submitted report as sent, and delete another. Each asks first, and the count drops.
-- [ ] Play an online game with the setting on. No flag button or waiting reports appear.
+- [x] Start an offline game without touching the setting. No flag button appears.
+- [x] Turn the setting on, close and reopen the app, and check it is still on.
+- [x] Start an all-Expert game. The button can be tapped during bidding, nest, trump and card play.
+- [x] Tap it while a bot is about to play, wait ten seconds, and cancel. Nothing moved, and the bot plays once.
+- [x] Tap it just after a trick's fourth card lands, then cancel. The trick clears once and the right player leads.
+- [x] Open the flag screen and use the phone's back gesture. The lobby opens, and Continue returns to the game with the flag screen closed.
+- [x] Go back from the table to the lobby, then tap Continue. The same game carries on.
+- [x] Flag a play from the current trick with a note, and one from the previous trick without.
+- [x] During a hand, check that the flag screen never shows a bot's unplayed cards, the nest or a bot's discards.
+- [x] Flag a bot's bid, pass and trump choice.
+- [x] Type a note until it stops at 500 characters.
+- [x] On the hand result screen, flag a play from the final trick. The result screen returns.
+- [x] On the hand result screen, open the flag screen and check that all four dealt hands show with their bids, then flag a bid.
+- [x] Check the waiting count on the hand result, game over and lobby screens, and again after reopening the app.
+- [x] Check that the list says submitted reports are public.
+- [x] Send a report from the hand result screen. GitHub opens filled in, and the same game continues when you return.
+- [x] Send one from a phone with the GitHub app installed. The app opens with the issue filled in. Signing in through the browser is untested.
+- [x] Submit it and run the reviewer command on its body. The hands and flagged decision match the table.
+- [x] Cut the end off a copy and run the command again. It reports an error and prints no position.
+- [x] Mark the submitted report as sent, and delete another. Each asks first, and the count drops.
+- [x] Play an online game with the setting on. No flag button or waiting reports appear.
 
 ## ADR: Misplay report format and position rebuild
 
