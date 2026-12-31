@@ -1,7 +1,7 @@
 # Report bot misplays from the table: Plan
 Everything else: out
 
-- Story: `docs/stories/report-bot-misplays-from-the-table/story.md`
+- Story: `docs/stories/archive/report-bot-misplays-from-the-table/story.md`
 - Diff base: `master` (the repo's `CLAUDE.md`). No feature branch, commits land on `master`.
 - Order: rebuild first, because an inexact position makes every later report useless.
 - Out of scope, from the story: changing how bots play, loading reports into the replay page, repeatable offline bids from a seed, online games, and limiting reports to Expert games. Everything else: out
